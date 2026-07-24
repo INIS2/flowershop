@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project Bloom</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">꽃</div>
+      <div>
+        <strong>Project Bloom</strong>
+        <span>꽃집 운영 관리</span>
+      </div>
+    </div>
+    <nav class="side-nav">
+      <button class="active" type="button" data-view-button="dashboard">대시보드</button>
+      <button type="button" data-view-button="production">주문제작</button>
+      <button type="button">배송관리</button>
+      <button type="button">재고관리</button>
+      <button type="button">고객관리</button>
+      <button type="button">통계분석</button>
+      <button type="button">설정</button>
+    </nav>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">TODAY OPERATION</p>
+        <h1 id="pageTitle">대시보드</h1>
+      </div>
+      <div class="top-actions">
+        <div id="clock" class="clock">--:--</div>
+        <button class="icon-btn" type="button" title="알림">!</button>
+        <button class="account" type="button">관리자</button>
+      </div>
+    </header>
+
+    <main id="dashboardView" class="dashboard view active">
+      <section class="board-panel">
+        <div class="section-head">
+          <div class="board-title">
+            <p class="eyebrow">KANBAN BOARD</p>
+            <div class="title-row">
+              <h2>주문 / 제작 현황</h2>
+              <div class="summary-strip">
+                <span>오늘 주문 <strong id="todayCount">0</strong></span>
+                <span>최근 3일 <strong id="recentCount">0</strong></span>
+                <span>구매 필요 <strong id="purchaseCount">0</strong></span>
+              </div>
+            </div>
+          </div>
+          <div class="filters">
+            <input id="searchInput" placeholder="주문번호, 고객명, 주소 검색">
+            <button id="refreshBtn" type="button">새로고침</button>
+          </div>
+        </div>
+        <div id="kanban" class="kanban"></div>
+      </section>
+
+      <section class="bottom-grid">
+        <section class="panel order-form-panel">
+          <div class="section-head">
+            <h2>빠른 주문 등록</h2>
+          </div>
+          <form id="orderForm" class="order-form">
+            <label>주문자<input name="customer_name" required placeholder="홍길동"></label>
+            <label>받는 분<input name="recipient_name" required placeholder="김영희"></label>
+            <label>상품명<input name="product_name" required placeholder="축하 꽃다발"></label>
+            <label>종류
+              <select name="product_type">
+                <option>꽃다발</option>
+                <option>화환</option>
+                <option>화분</option>
+                <option>바구니</option>
+              </select>
+            </label>
+            <label>배송일<input name="delivery_date" type="date" required></label>
+            <label>배송시간<input name="delivery_time" type="time"></label>
+            <label class="span-2">배송주소<input name="delivery_address" required placeholder="배송지 주소"></label>
+            <button class="primary span-2" type="submit">주문 저장</button>
+          </form>
+        </section>
+
+        <section class="panel detail-panel">
+          <div class="section-head">
+            <h2>주문 상세</h2>
+            <button id="printCardBtn" type="button" disabled>주문카드 출력</button>
+          </div>
+          <div id="detailEmpty" class="empty">주문 카드를 선택하세요.</div>
+          <div id="detail" class="detail hidden"></div>
+        </section>
+      </section>
+    </main>
+
+    <main id="productionView" class="production view">
+      <section class="production-panel">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">ORDER TABLE</p>
+            <h2>주문제작</h2>
+          </div>
+          <div class="filters">
+            <input id="productionSearch" placeholder="주문번호, 주문자, 받는 분, 상품 검색">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="production-table">
+            <thead>
+              <tr>
+                <th></th>
+                <th>배송시간</th>
+                <th>주문번호</th>
+                <th>상태</th>
+                <th>주문자</th>
+                <th>받는 분</th>
+                <th>대표상품</th>
+                <th>상품수</th>
+                <th>배송지</th>
+                <th>금액</th>
+              </tr>
+            </thead>
+            <tbody id="productionBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
