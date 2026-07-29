@@ -1,10 +1,5 @@
-table_name: purchase bill
 
-column_name: category_major
-수입, 비용, 제조비용, 사업용 유형자산 및 무형자산 증감
-column_name: category_minor
 
-description
 수입 - 매출 - 상품이나 제품을 판매하거나 용역을 제공하고 받은 대가
 수입 - 기타(수입) - 일반적인 영업 외의 활동에서 발생하는 이익
 비용 - 상품매입 - 상품(판매 물품) 구입 시 지급하였거나 지급할 대가
@@ -32,207 +27,25 @@ description
 사업용 유형자산 및 무형자산 증감 - 비품 - 업무에 사용하는 책상, 의자, 컴퓨터, 가구, 금고 등
 사업용 유형자산 및 무형자산 증감 - 기타 - 업무에 사용하는 자산 중 위 계정과목에 없는 자산
 
-trade_type_code:
+
+cate1
+payment_group_code
+payment_group_detail_code
+payment_method_code
 세금계산서, 계산서, 신용카드, 현금영수증, 간이영수증, 기타 
-
-
-order_step_code
-접수, 확인, 재료없음, 재료있음, 제작시작, 제작완료, 배송시작, 배송완료, 정산완료
-
-trade_status_code
+payment_status_code
 미납, 일부, 완납
 
-member_category_code
-개인, 단체, 관리자, 
-
-product_category_code
-꽃, 화분...
-
------------------------------------------------
-before
------------------------------------------------
-CREATE TABLE common_code (
-    group_code        VARCHAR(50)  NOT NULL COMMENT '그룹/대분류 코드 (예: ORDER_STEP, TRADE_STATUS, USER_CATE 등)',
-    code              VARCHAR(50)  NOT NULL COMMENT '상세 코드',
-    code_name         VARCHAR(100) NOT NULL COMMENT '코드명 (화면 표시용)',
-    sort_order        INT          NOT NULL DEFAULT 1 COMMENT '정렬 순서',
-    is_use            CHAR(1)      NOT NULL DEFAULT 'Y' COMMENT '사용 여부 (Y/N)',
-    description       VARCHAR(255) NULL     COMMENT '비고 및 상세 설명',
-    registed_datetime TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일시',
-    updated_datetime  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
-    PRIMARY KEY (group_code, code)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='공통 코드 마스터 테이블';
-
-CREATE TABLE users (
-    user_id           VARCHAR(20)  NOT NULL COMMENT '유저아이디 (규칙: US-yymmdd0001~)',
-    user_cate         VARCHAR(50)  NULL     COMMENT '구분 (common_code 연결 가능)',
-    user_group        VARCHAR(100) NOT NULL COMMENT '그룹/소속',
-    user_name         VARCHAR(50)  NOT NULL COMMENT '이름',
-    user_phone        VARCHAR(20)  NULL     COMMENT '핸드폰 번호',
-    user_call         VARCHAR(20)  NULL     COMMENT '전화번호',
-    user_email        VARCHAR(100) NULL     COMMENT '이메일 주소',
-    registed_datetime TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일시',
-    updated_datetime  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
-    PRIMARY KEY (user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='사용자 정보 테이블';
+payment_group_code
+payment_group_detail_code
+payment_method_code
+payment_status_code
 
 
-CREATE TABLE product (
-    product_id        VARCHAR(20)   NOT NULL COMMENT '상품아이디 (규칙: PD-yymmdd0001~)',
-    product_cate_code VARCHAR(50)   NULL     COMMENT '상품구분코드 (common_code 연결 가능)',
-    is_active         CHAR(1)       NOT NULL DEFAULT 'Y' COMMENT '활성화 여부 (기본값 Y)',
-    product_name      VARCHAR(100)  NOT NULL COMMENT '상품명',
-    flower_info       VARCHAR(255)  NULL     COMMENT '꽃 구성 정보',
-    pot_info          VARCHAR(255)  NULL     COMMENT '화분 구성 정보',
-    cost_price        DECIMAL(13,2) NULL     COMMENT '원가 (최저선)',
-    fixed_price       DECIMAL(13,2) NOT NULL COMMENT '확정가 (단가)',
-    image_path        VARCHAR(500)  NULL     COMMENT '이미지 경로',
-    remarks           TEXT          NULL     COMMENT '기타사항',
-    registed_datetime TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일시',
-    updated_datetime  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
-    PRIMARY KEY (product_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='상품 마스터 테이블';
+step_code
+접수, 확인, 제작시작, 제작완성, 배송시작, 배송완료, 정산완료.
 
 
-CREATE TABLE order_from (
-    order_id             VARCHAR(20)   NOT NULL COMMENT '주문아이디 (규칙: OF-yymmdd0001~)',
-    order_datetime       DATETIME      NOT NULL COMMENT '주문일시 (yyyymmdd hhmmss)',
-    common_delivery_time DATETIME      NULL     COMMENT '공통배달희망일시 (yyyymmdd hhmmss)',
-    final_completed_time DATETIME      NULL     COMMENT '최종완료일시 (yyyymmdd hhmmss)',
-    order_step           VARCHAR(50)   NOT NULL DEFAULT 'RECEIVED' COMMENT '진행단계 (기본값: 접수. 하위 상품 단계 종합 판단)',
-    orderer_user_id      VARCHAR(20)   NULL     COMMENT '발주자 아이디 (FK: users.user_id)',
-    orderer_group        VARCHAR(100)  NULL     COMMENT '발주자 그룹',
-    orderer_name         VARCHAR(50)   NOT NULL COMMENT '발주자 이름',
-    orderer_phone        VARCHAR(20)   NULL     COMMENT '발주자 핸드폰',
-    orderer_call         VARCHAR(20)   NULL     COMMENT '발주자 전화',
-    orderer_email        VARCHAR(100)  NULL     COMMENT '발주자 이메일',
-    trade_status         VARCHAR(50)   NOT NULL DEFAULT 'WAITING' COMMENT '거래현황 (대기/일부/완료)',
-    trade_code           VARCHAR(50)   NULL     COMMENT '거래코드',
-    trade_amount         DECIMAL(13,2) NOT NULL COMMENT '거래금액',
-    trade_datetime       DATETIME      NULL     COMMENT '거래일시 (yyyymmdd hhmmss)',
-    trader_name          VARCHAR(50)   NULL     COMMENT '거래자 이름',
-    registed_datetime   TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일시',
-    updated_datetime     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
-    PRIMARY KEY (order_id),
-    CONSTRAINT fk_order_from_orderer_id 
-        FOREIGN KEY (orderer_user_id) REFERENCES users (user_id) 
-        ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='주문 메인(발주) 테이블';
-
-
-CREATE TABLE order_to (
-    order_item_id        VARCHAR(20)   NOT NULL COMMENT '주문상품아이디 (규칙: OF-yymmdd0001~)',
-    order_id             VARCHAR(20)   NOT NULL COMMENT '주문아이디 (FK: order_from.order_id)',
-    order_datetime       DATETIME      NOT NULL COMMENT '주문일시 (yyyymmdd hhmmss)',
-    delivery_time        DATETIME      NOT NULL COMMENT '배달희망일시 (yyyymmdd hhmmss)',
-    final_completed_time DATETIME      NULL     COMMENT '최종완료일시 (yyyymmdd hhmmss)',
-   
-    step_received_time   DATETIME      NULL     COMMENT '접수 완료 일시',
-    step_producing_time  DATETIME      NULL     COMMENT '제작 중 전환 일시',
-    step_produced_time   DATETIME      NULL     COMMENT '제작 완료 일시',
-    step_shipping_time   DATETIME      NULL     COMMENT '배송 중 전환 일시',
-    step_shipped_time    DATETIME      NULL     COMMENT '배송 완료 일시',
-    current_step         VARCHAR(50)   NOT NULL COMMENT '현재 진행단계 (접수>제작중>제작완료>배송중>배송완료)',
-
-    product_code         VARCHAR(20)   NULL     COMMENT '상품코드 (FK: product.product_id)',
-    product_name         VARCHAR(100)  NOT NULL COMMENT '상품명',
-    unit_price           DECIMAL(13,2) NULL     COMMENT '단가',
-    unit_discount        DECIMAL(13,2) NULL     COMMENT '단가 할인',
-    quantity             INT           NULL     COMMENT '수량',
-    total_discount       DECIMAL(13,2) NULL     COMMENT '총액 할인',
-    total_amount         DECIMAL(13,2) NOT NULL COMMENT '총액',
-    
-    zipcode              VARCHAR(10)   NULL     COMMENT '우편번호',
-    delivery_address     VARCHAR(255)  NOT NULL COMMENT '배달주소',
-    delivery_detail_addr VARCHAR(255)  NOT NULL COMMENT '배달주소상세',
-    
-    recipient_user_id    VARCHAR(20)   NULL     COMMENT '수신자 아이디 (FK: users.user_id)',
-    recipient_group      VARCHAR(100)  NULL     COMMENT '수신자 그룹',
-    recipient_name       VARCHAR(50)   NOT NULL COMMENT '수신자 이름',
-    recipient_phone      VARCHAR(20)   NULL     COMMENT '수신자 핸드폰',
-    recipient_call       VARCHAR(20)   NULL     COMMENT '수신자 전화',
-    recipient_email      VARCHAR(100)  NULL     COMMENT '수신자 이메일',
-    
-    ribbon_congratulation VARCHAR(255) NULL     COMMENT '경조사어(리본)',
-    ribbon_sender        VARCHAR(255)  NULL     COMMENT '보내는이(리본)',
-    card_message         TEXT          NULL     COMMENT '카드메세지',
-    special_requests     TEXT          NULL     COMMENT '기타 요구사항',
-    
-    registed_datetime    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일시',
-    updated_datetime     TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
-    
-    PRIMARY KEY (order_item_id),
-    CONSTRAINT fk_order_to_order_id 
-        FOREIGN KEY (order_id) REFERENCES order_from (order_id) 
-        ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_order_to_product_code 
-        FOREIGN KEY (product_code) REFERENCES product (product_id) 
-        ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_order_to_recipient_id 
-        FOREIGN KEY (recipient_user_id) REFERENCES users (user_id) 
-        ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='주문 상세 상품(수신자/배송) 테이블';
-
-CREATE TABLE item_code (
-    group_code        VARCHAR(50)  NOT NULL DEFAULT 'ITEM_GROUP' COMMENT '그룹/대분류 코드',
-    code              VARCHAR(50)  NOT NULL COMMENT '상세 품목 코드',
-    code_name         VARCHAR(100) NOT NULL COMMENT '품목명 (화면 표시용)',
-    file_path         VARCHAR(500) NULL     COMMENT '품목 대표 이미지/파일 경로 (NULL 허용)',
-    sort_order        INT          NOT NULL DEFAULT 1 COMMENT '정렬 순서',
-    is_use            CHAR(1)      NOT NULL DEFAULT 'Y' COMMENT '사용 여부 (Y/N)',
-    description       VARCHAR(255) NULL     COMMENT '비고 및 상세 설명',
-    registed_datetime TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일시',
-    updated_datetime  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
-    PRIMARY KEY (group_code, code)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='거래품목 코드 마스터 테이블';
-
-CREATE TABLE purchase_bill (
-    purchase_bill_id   BIGINT       AUTO_INCREMENT PRIMARY KEY COMMENT '거래서 고유 ID (PK)',
-    bill_date          DATE         NOT NULL COMMENT '거래일자',
-    category_major     VARCHAR(50)  NOT NULL COMMENT '과목-대 (예: 자산, 소모품비)',
-    category_minor     VARCHAR(50)  NOT NULL COMMENT '과목-소 (예: 비품, 사무용품비)',
-    transaction_detail VARCHAR(255) NOT NULL COMMENT '거래내용',
-    vendor             VARCHAR(100) NOT NULL COMMENT '거래처',
-    total_amount       DECIMAL(13,2) NOT NULL COMMENT '거래금액',
-    note               VARCHAR(100) NOT NULL COMMENT '비고 (세금계산서, 카드, 현금영수증 등)',
-    file_path          VARCHAR(500) NULL     COMMENT '파일경로 (영수증/첨부파일, NULL 허용)',
-    comment            TEXT         NULL     COMMENT '코멘트 (NULL 허용)',
-    registed_datetime  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일시',
-    updated_datetime   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
-
-    INDEX idx_purchase_bill_date (bill_date),
-    INDEX idx_purchase_vendor (vendor)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='거래서 메인 테이블';
-
-CREATE TABLE purchase_items (
-    purchase_item_id   BIGINT        AUTO_INCREMENT PRIMARY KEY COMMENT '거래목록 고유 ID (PK)',
-    purchase_bill_id   BIGINT        NOT NULL COMMENT '거래서 아이디 (FK: purchase_bill.purchase_bill_id)',
-    item_date          DATE          NOT NULL COMMENT '날짜',
-    transaction_detail VARCHAR(255)  NOT NULL COMMENT '거래내용',
-    item_group_code    VARCHAR(50)   NOT NULL DEFAULT 'ITEM_GROUP' COMMENT '품목 그룹 코드 (FK)',
-    item_code          VARCHAR(50)   NOT NULL COMMENT '거래품목 코드 (FK)',
-    unit_price         DECIMAL(13,2) NOT NULL DEFAULT 0.00 COMMENT '단가',
-    unit_discount      DECIMAL(13,2) NOT NULL DEFAULT 0.00 COMMENT '단가할인',
-    unit               VARCHAR(20)   NOT NULL COMMENT '단위 (예: 개, 박스, 대 등)',
-    quantity           INT           NOT NULL DEFAULT 1 COMMENT '수량',
-    total_discount     DECIMAL(13,2) NOT NULL DEFAULT 0.00 COMMENT '총액할인',
-    total_amount       DECIMAL(13,2) NOT NULL COMMENT '총액',
-    file_path          VARCHAR(500)  NULL     COMMENT '파일경로 (NULL 허용)',
-    comment            TEXT          NULL     COMMENT '코멘트 (NULL 허용)',
-    registed_datetime  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '등록일시',
-    updated_datetime   TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일시',
-
-    CONSTRAINT fk_purchase_items_bill_id 
-        FOREIGN KEY (purchase_bill_id) 
-        REFERENCES purchase_bill (purchase_bill_id) 
-        ON DELETE CASCADE 
-        ON UPDATE CASCADE,
-
-    CONSTRAINT fk_purchase_items_item_code 
-        FOREIGN KEY (item_group_code, item_code) 
-        REFERENCES item_code (group_code, code) 
-        ON UPDATE CASCADE,
-
-    INDEX idx_purchase_items_bill_id (purchase_bill_id),
-    INDEX idx_purchase_items_date (item_date)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='거래목록 상세 테이블';
+common_code
+member테이블, member_category_code 컬럼을 향하도록
+개인, 단체
