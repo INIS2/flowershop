@@ -1,135 +1,32 @@
 <!doctype html>
 <html lang="ko">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Project Bloom</title>
-  <link rel="stylesheet" href="/static/styles.css">
-</head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bloom 운영센터</title><link rel="stylesheet" href="/static/styles.css"><style>.user-table{overflow-x:auto;padding:8px 20px 18px}.user-row{min-width:1360px;display:grid;grid-template-columns:32px 110px 110px 190px 125px 100px 105px 90px 155px 155px 90px 155px 155px;gap:12px;align-items:center;padding:15px 5px;border-bottom:1px solid #e5e9ee;font-size:12px}.user-head{color:#73808c;font-size:11px;font-weight:800;background:#fafbfc}.user-row span,.user-row strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.user-row small{display:block;color:#73808c;margin-top:4px;font-size:10px}.locked{color:#d44}</style></head>
+<style>.view{width:100%;max-width:none;min-width:0}.shell{width:calc(100% - 236px);min-width:0}.content-grid{min-width:0}.kanban{grid-template-columns:repeat(6,minmax(0,1fr));min-width:0}.lane{min-width:0}@media(max-width:1200px){.kanban{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:760px){.shell{width:100%}.kanban{grid-template-columns:repeat(2,minmax(0,1fr))}}</style></head>
+<style>.user-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}.user-actions button,.file-button{font-size:11px;padding:8px 10px}.user-actions button:disabled{opacity:.45;cursor:not-allowed}.file-button{display:inline-block;border:1px solid #e5e9ee;border-radius:9px;background:#fff;cursor:pointer;color:#18212b}.user-row{cursor:pointer}.user-row.selected{background:#edf4ff;box-shadow:inset 3px 0 #2f6fed}.select-cell{display:flex!important;align-items:center;justify-content:center}.select-cell input{width:16px;height:16px;accent-color:#2f6fed;cursor:pointer}</style>
+<style>.view{min-height:calc(100vh - 86px)}#users{height:calc(100vh - 86px);display:none;flex-direction:column}#users.active{display:flex}#users .panel{min-height:0;flex:1;display:flex;flex-direction:column}#users .user-table{flex:1;min-height:0;overflow:auto;padding:0 20px 18px}.user-row{border-left:1px solid #dfe5eb;border-bottom:1px solid #dfe5eb}.user-row>*{border-right:1px solid #dfe5eb;min-height:42px;display:flex!important;align-items:center;justify-content:center;text-align:center}.user-head{position:sticky;top:0;z-index:2;cursor:pointer;background:#f5f8fb}.user-head>*{font-weight:800}.user-head>*:hover{background:#e7eff9;color:#2f6fed}.user-head .sort-indicator{margin-left:4px;font-size:10px}.user-row.selected{background:#edf4ff}</style>
+<style>.user-table .user-row{width:100%;min-width:1780px}.user-table .user-head{background:#f5f8fb}.user-table .user-row.selected{background:#edf4ff}</style>
+<style>.user-toolbar-label{color:#73808c;font-size:12px;font-weight:800;white-space:nowrap}.user-actions{align-items:center}.user-actions .primary-action{background:#2f6fed;color:#fff;border-color:#2f6fed;font-weight:800}.toolbar-divider{height:22px;width:1px;background:#dfe5eb;margin:0 3px}@media(max-width:900px){#users .panel-head{align-items:flex-start;flex-direction:column}.user-actions{justify-content:flex-start!important}}</style>
+<style>#members{height:calc(100vh - 86px);display:none;flex-direction:column}#members.active{display:flex}#members .panel{min-height:0;flex:1;display:flex;flex-direction:column}#members .member-table{flex:1;min-height:0;overflow:auto;padding:0 20px 18px}.member-row{width:100%;min-width:1280px;display:grid;grid-template-columns:36px 95px 105px 110px 150px 135px 135px 210px 90px 155px 155px;gap:10px;align-items:center;text-align:center;border-left:1px solid #dfe5eb;border-bottom:1px solid #dfe5eb;font-size:12px}.member-row>*{min-height:42px;display:flex;align-items:center;justify-content:center;text-align:center;border-right:1px solid #dfe5eb;padding:0 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.member-head{position:sticky;top:0;z-index:2;background:#f5f8fb;color:#73808c;font-size:11px;font-weight:800}.member-row.selected{background:#edf4ff}.member-row small{color:#73808c}.member-row .member-delete{color:#d44;background:#fff5f5;border-color:#ffd8d8;padding:6px 8px;font-size:11px}@media(max-width:900px){#members .panel-head{align-items:flex-start;flex-direction:column}}</style>
+<style>.member-toolbar{width:100%;display:flex;align-items:center;justify-content:space-between;gap:18px}.member-toolbar>.search{margin-right:auto}.member-toolbar .user-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px}.member-toolbar .user-actions button,.member-toolbar .file-button{font-size:11px;padding:8px 10px}@media(max-width:900px){.member-toolbar{align-items:flex-start;flex-direction:column}.member-toolbar>.search{max-width:100%}.member-toolbar .user-actions{justify-content:flex-start;flex-wrap:wrap}}</style>
+<div id="formModal" class="modal" hidden><div class="modal-card"><div class="modal-head"><div><span id="modalEyebrow" class="eyebrow">EDIT</span><h2 id="modalTitle">정보 편집</h2></div><button type="button" data-close-modal>×</button></div><form id="modalForm"><div id="modalFields" class="modal-fields"></div><div class="modal-actions"><button type="button" data-close-modal>취소</button><button class="primary" type="submit">저장하기</button></div></form></div></div>
+<style>.modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#18212b66;padding:20px}.modal[hidden]{display:none}.modal-card{width:min(560px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 70px #18212b30}.modal-head{display:flex;justify-content:space-between;align-items:start;padding:22px 24px;border-bottom:1px solid #e5e9ee}.modal-head h2{margin-top:5px;font-size:20px}.modal-head button{border:0;font-size:24px;padding:0;color:#73808c}.modal-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:24px}.modal-fields label{display:grid;gap:7px;color:#697683;font-size:12px;font-weight:700}.modal-fields .wide{grid-column:1/-1}.modal-actions{display:flex;justify-content:flex-end;gap:8px;padding:16px 24px;border-top:1px solid #e5e9ee}.modal-actions .primary{width:auto;margin:0}@media(max-width:600px){.modal-fields{grid-template-columns:1fr}.modal-fields .wide{grid-column:auto}}</style>
+<style>.nav-parent{padding:8px 14px 3px;color:#9aa5af;font-size:10px;font-weight:800;letter-spacing:.08em}.nav-group{display:grid;gap:3px}.status-panel{min-height:calc(100vh - 190px)}.status-summary{display:flex;gap:8px;flex-wrap:wrap}.status-summary span{padding:7px 10px;border:1px solid #e5e9ee;border-radius:99px;color:#73808c;font-size:11px}.status-summary b{color:#18212b;margin-left:4px}.status-order-list{overflow:auto;padding:0 20px}.status-order-row{display:grid;grid-template-columns:150px 1fr 1.4fr 1fr 170px 110px;gap:12px;align-items:center;padding:17px 5px;border-bottom:1px solid #e5e9ee;text-align:center;font-size:13px}.status-order-row>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:900px){.status-order-row{min-width:800px}.status-panel{overflow:auto}}</style>
+<style>.order-section{padding:24px;border-bottom:1px solid #e5e9ee}.order-section-head{display:flex;justify-content:space-between;align-items:start;margin-bottom:18px}.order-section-head h3{margin-top:6px}.detail-card{border:1px solid #dfe5eb;border-radius:12px;padding:15px;margin-bottom:12px;background:#fbfcfd}.detail-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}.detail-card-head strong{font-size:13px}.detail-card-head button{font-size:11px;color:#d44;background:#fff5f5;border-color:#ffd8d8;padding:6px 9px}.detail-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.detail-grid label{display:grid;gap:6px;color:#697683;font-size:11px;font-weight:700}.detail-grid .wide{grid-column:1/-1}.add-detail{width:100%;border-style:dashed;color:#2f6fed;background:#f7faff;margin-bottom:22px}.status-order-row{cursor:pointer}.status-order-row:hover{background:#f7faff}.status-detail-row{padding:9px 20px 13px 170px;background:#f7faff;border-bottom:1px solid #dfe5eb}.status-detail-row>div{display:grid;grid-template-columns:80px 1.2fr 1.5fr 2fr 120px;gap:12px;align-items:center;padding:9px;border-bottom:1px dashed #dfe5eb;font-size:12px}.status-detail-row>div:last-child{border-bottom:0}.status-detail-row span{color:#526170}@media(max-width:900px){.detail-grid{grid-template-columns:1fr 1fr}.detail-grid .wide{grid-column:1/-1}.status-detail-row{padding-left:20px;min-width:800px}}@media(max-width:600px){.detail-grid{grid-template-columns:1fr}.detail-grid .wide{grid-column:auto}}</style>
+<style>#orders .recent-panel{display:none}#orders .content-grid{grid-template-columns:1fr;max-width:980px;margin:0 auto}.order-section .form-grid{margin-top:6px}</style>
+<style>.nav-group{display:grid;gap:3px}.nav-parent{width:100%;border:0;border-radius:8px;background:transparent;color:#46515c;padding:12px 14px;text-align:left;cursor:pointer;font-size:inherit;font-weight:700;display:flex;justify-content:space-between;align-items:center}.nav-parent:hover{background:#f4f7fa}.nav-parent span{color:#73808c;font-size:12px}.nav-subnav{display:grid;gap:4px;padding-left:12px;overflow:hidden;max-height:120px;transition:max-height .2s ease}.nav-group:not(.expanded) .nav-subnav{max-height:0}.nav-group:not(.expanded) .nav-parent span{transform:rotate(180deg)}.nav-subnav .nav-item{font-size:inherit;padding:11px 14px}</style>
+<style>#orders .order-section:first-child .form-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 12px}#orders .order-section:first-child .form-grid .wide{grid-column:span 2}.detail-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.detail-grid label:nth-child(1){grid-column:span 3}.detail-grid label:nth-child(5){grid-column:span 2}.detail-grid label:nth-child(9){grid-column:span 2}.detail-grid label:nth-child(13){grid-column:span 4}.detail-grid label:nth-child(14){grid-column:span 2}.detail-grid label:nth-child(17),.detail-grid label:nth-child(18){grid-column:span 3}.detail-grid .wide{grid-column:auto}.detail-card{background:#fff}.detail-card:nth-child(even){background:#fbfcfd}@media(max-width:900px){#orders .order-section:first-child .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.#orders .order-section:first-child .form-grid .wide{grid-column:1/-1}.detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-grid label{grid-column:auto!important}.detail-grid label.wide{grid-column:1/-1!important}}@media(max-width:600px){#orders .order-section:first-child .form-grid{grid-template-columns:1fr}.#orders .order-section:first-child .form-grid .wide{grid-column:auto}.detail-grid{grid-template-columns:1fr}}</style>
+<style>@media(max-width:900px){#orders .order-section:first-child .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#orders .order-section:first-child .form-grid .wide{grid-column:1/-1}.detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-grid label{grid-column:auto!important}.detail-grid label.wide{grid-column:1/-1!important}}@media(max-width:600px){#orders .order-section:first-child .form-grid{grid-template-columns:1fr}#orders .order-section:first-child .form-grid .wide{grid-column:auto}.detail-grid{grid-template-columns:1fr}}</style>
+<style>#orders .order-date-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin:6px 0 14px}#orders .order-date-grid label{display:grid;gap:7px;color:#697683;font-size:12px;font-weight:700}#orders .order-section:first-child .form-grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row}#orders .order-section:first-child .form-grid label{grid-column:auto!important}#orders .member-picker-field{position:relative}.member-picker-field button{width:100%;text-align:left;background:#f7faff;color:#2f6fed;border-color:#cbdcf8}.member-picker-field input{position:absolute;opacity:0;pointer-events:none}@media(max-width:900px){#orders .order-date-grid,#orders .order-section:first-child .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){#orders .order-date-grid,#orders .order-section:first-child .form-grid{grid-template-columns:1fr}}</style>
+<style>.member-picker-results{display:grid;gap:8px;margin-top:8px;max-height:260px;overflow:auto}.member-result{display:grid;gap:4px;text-align:left;border:1px solid #e5e9ee;background:#fbfcfd;padding:11px}.member-result:hover,.member-result.selected{border-color:#2f6fed;background:#edf4ff}.member-result.selected{box-shadow:inset 3px 0 #2f6fed}.member-result span{color:#73808c;font-size:11px}</style>
+<style>#memberResults{grid-column:1/-1;width:100%;display:grid}.modal-fields>#memberResults{grid-column:1/-1}.member-picker-results{width:100%;grid-template-columns:1fr}</style>
 <body>
-  <aside class="sidebar">
-    <div class="brand">
-      <div class="logo">꽃</div>
-      <div>
-        <strong>Project Bloom</strong>
-        <span>꽃집 운영 관리</span>
-      </div>
-    </div>
-    <nav class="side-nav">
-      <button class="active" type="button" data-view-button="dashboard">대시보드</button>
-      <button type="button" data-view-button="production">주문제작</button>
-      <button type="button">배송관리</button>
-      <button type="button">재고관리</button>
-      <button type="button">고객관리</button>
-      <button type="button">통계분석</button>
-      <button type="button">설정</button>
-    </nav>
-  </aside>
-
-  <div class="workspace">
-    <header class="topbar">
-      <div>
-        <p class="eyebrow">TODAY OPERATION</p>
-        <h1 id="pageTitle">대시보드</h1>
-      </div>
-      <div class="top-actions">
-        <div id="clock" class="clock">--:--</div>
-        <button class="icon-btn" type="button" title="알림">!</button>
-        <button class="account" type="button">관리자</button>
-      </div>
-    </header>
-
-    <main id="dashboardView" class="dashboard view active">
-      <section class="board-panel">
-        <div class="section-head">
-          <div class="board-title">
-            <p class="eyebrow">KANBAN BOARD</p>
-            <div class="title-row">
-              <h2>주문 / 제작 현황</h2>
-              <div class="summary-strip">
-                <span>오늘 주문 <strong id="todayCount">0</strong></span>
-                <span>최근 3일 <strong id="recentCount">0</strong></span>
-                <span>구매 필요 <strong id="purchaseCount">0</strong></span>
-              </div>
-            </div>
-          </div>
-          <div class="filters">
-            <input id="searchInput" placeholder="주문번호, 고객명, 주소 검색">
-            <button id="refreshBtn" type="button">새로고침</button>
-          </div>
-        </div>
-        <div id="kanban" class="kanban"></div>
-      </section>
-
-      <section class="bottom-grid">
-        <section class="panel order-form-panel">
-          <div class="section-head">
-            <h2>빠른 주문 등록</h2>
-          </div>
-          <form id="orderForm" class="order-form">
-            <label>주문자<input name="customer_name" required placeholder="홍길동"></label>
-            <label>받는 분<input name="recipient_name" required placeholder="김영희"></label>
-            <label>상품명<input name="product_name" required placeholder="축하 꽃다발"></label>
-            <label>종류
-              <select name="product_type">
-                <option>꽃다발</option>
-                <option>화환</option>
-                <option>화분</option>
-                <option>바구니</option>
-              </select>
-            </label>
-            <label>배송일<input name="delivery_date" type="date" required></label>
-            <label>배송시간<input name="delivery_time" type="time"></label>
-            <label class="span-2">배송주소<input name="delivery_address" required placeholder="배송지 주소"></label>
-            <button class="primary span-2" type="submit">주문 저장</button>
-          </form>
-        </section>
-
-        <section class="panel detail-panel">
-          <div class="section-head">
-            <h2>주문 상세</h2>
-            <button id="printCardBtn" type="button" disabled>주문카드 출력</button>
-          </div>
-          <div id="detailEmpty" class="empty">주문 카드를 선택하세요.</div>
-          <div id="detail" class="detail hidden"></div>
-        </section>
-      </section>
-    </main>
-
-    <main id="productionView" class="production view">
-      <section class="production-panel">
-        <div class="section-head">
-          <div>
-            <p class="eyebrow">ORDER TABLE</p>
-            <h2>주문제작</h2>
-          </div>
-          <div class="filters">
-            <input id="productionSearch" placeholder="주문번호, 주문자, 받는 분, 상품 검색">
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table class="production-table">
-            <thead>
-              <tr>
-                <th></th>
-                <th>배송시간</th>
-                <th>주문번호</th>
-                <th>상태</th>
-                <th>주문자</th>
-                <th>받는 분</th>
-                <th>대표상품</th>
-                <th>상품수</th>
-                <th>배송지</th>
-                <th>금액</th>
-              </tr>
-            </thead>
-            <tbody id="productionBody"></tbody>
-          </table>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <script src="/static/app.js"></script>
-</body>
-</html>
+<aside class="sidebar"><div class="brand"><span class="brand-mark">✿</span><div><strong>Bloom</strong><small>Flower Shop OS</small></div></div>
+<nav><div class="nav-group expanded"><button class="nav-parent" id="orderToggle" type="button">주문 <span>⌃</span></button><div class="nav-subnav"><button class="nav-item active" data-view="ordersStatus">주문 현황</button><button class="nav-item" data-view="orders">신규 주문</button></div></div><button class="nav-item" data-view="production">제작 관리</button><button class="nav-item" data-view="transactions">거래 입력</button><button class="nav-item" data-view="members">멤버 관리</button><button class="nav-item" data-view="users">시스템 유저 관리</button></nav>
+<div class="sidebar-foot"><span class="status-dot"></span> 시스템 정상<br><small>오늘도 좋은 꽃을 만들어요</small></div></aside>
+<div class="shell"><header class="topbar"><div><span class="eyebrow">FLOWER SHOP OPERATIONS</span><h1 id="pageTitle">주문 입력</h1></div><div class="top-meta"><span id="clock"></span><button class="avatar">관</button></div></header>
+<main id="orders" class="view active"><div class="content-grid"><section class="panel form-panel"><div class="panel-head"><div><span class="eyebrow">NEW ORDER</span><h2>주문을 입력하세요</h2></div><span class="step-label">01 / 05</span></div><form id="orderForm"><h3>주문자 정보</h3><div class="form-grid"><label>주문자명<input name="customer_name" required placeholder="홍길동"></label><label>휴대폰<input name="customer_phone" placeholder="010-0000-0000"></label><label class="wide">이메일<input name="customer_email" type="email" placeholder="hello@example.com"></label></div><h3>주문 상품</h3><div class="form-grid"><label class="wide">상품명<input name="product_name" required placeholder="축하 꽃다발"></label><label>수량<input name="quantity" type="number" min="1" value="1"></label><label>판매금액<input name="price" type="number" min="0" value="0"></label></div><h3>배송 정보</h3><div class="form-grid"><label>받는 분<input name="recipient_name" required placeholder="김수령"></label><label>연락처<input name="recipient_phone" placeholder="010-0000-0000"></label><label>배송일<input name="delivery_date" type="date" required></label><label>배송시간<input name="delivery_time" type="time"></label><label class="wide">주소<input name="delivery_address" required placeholder="서울시 강남구 테헤란로 1"></label><label class="wide">카드 문구<textarea name="message" rows="2" placeholder="전하고 싶은 문구를 입력하세요"></textarea></label></div><button class="primary" type="submit">주문 등록하기 <span>→</span></button></form></section><section class="panel recent-panel"><div class="panel-head"><div><span class="eyebrow">RECENT ORDERS</span><h2>최근 주문</h2></div><input id="searchInput" class="search" placeholder="주문번호·고객 검색"></div><div id="orderList" class="order-list"></div></section></div></main>
+<main id="production" class="view"><section class="page-intro"><div><span class="eyebrow">WORKFLOW BOARD</span><h2>제작 관리</h2><p>주문을 선택하고 현재 작업 단계로 이동하세요.</p></div><button id="refreshProduction">새로고침</button></section><div id="kanban" class="kanban"></div></main>
+<main id="transactions" class="view"><div class="page-intro"><div><span class="eyebrow">PURCHASE LEDGER</span><h2>거래 입력</h2><p>꽃·화분·부자재 구매 영수증과 거래 내역을 기록합니다.</p></div><button id="newTransaction">+ 거래 등록</button></div><div class="content-grid"><section class="panel"><div class="panel-head"><div><span class="eyebrow">TRANSACTION HEADER</span><h2>거래처 정보</h2></div></div><form id="transactionForm" class="compact-form"><label>거래일<input name="transaction_date" type="date" required></label><label>거래처명<input name="vendor_name" required placeholder="서울 플라워"></label><label>거래 내용<input name="transaction_detail" required placeholder="꽃 구매"></label><label>총액<input name="total_amount" type="number" min="0" required></label><button class="primary" type="submit">거래 저장</button></form></section><section class="panel"><div class="panel-head"><div><span class="eyebrow">TRANSACTION ITEM</span><h2>최근 거래</h2></div></div><div id="transactionList" class="table-list"></div></section></div></main>
+<main id="members" class="view"><div class="page-intro"><div><span class="eyebrow">CUSTOMER DIRECTORY</span><h2>멤버 관리</h2><p>주문자가 등록되면 멤버로 자동 저장됩니다.</p></div></div><section class="panel member-panel"><div class="panel-head"><div class="member-toolbar"><input id="memberSearch" class="search" placeholder="이름·전화번호 검색"><div class="user-actions"><button id="newMember" class="primary-action">+ 멤버 등록</button><label class="file-button">CSV 가져오기<input id="memberCsvInput" type="file" accept=".csv,text/csv" hidden></label><button data-member-action="export">CSV 내보내기</button><button data-member-action="edit" disabled>멤버 편집</button></div></div></div><div id="memberList" class="member-table"></div></section></main>
+<main id="users" class="view"><div class="page-intro"><div><span class="eyebrow">SYSTEM USER ACCESS</span><h2>시스템 유저 관리</h2><p>관리자 사이트에 로그인해 업무를 수행하는 시스템 유저입니다.</p></div></div><section class="panel"><div class="panel-head"><div class="member-toolbar"><input id="userSearch" class="search" placeholder="ID·이름·이메일 검색"><div id="userActions" class="user-actions"><button id="newUser" class="primary-action">+ 유저 등록</button><span class="toolbar-divider"></span><button data-action="export">CSV 내보내기</button><label class="file-button">CSV 가져오기<input id="userCsvInput" type="file" accept=".csv,text/csv" hidden></label><span class="toolbar-divider"></span><button data-action="password" disabled>비밀번호 편집</button><button data-action="reset" disabled>오류 초기화</button><button data-action="edit" disabled>유저 편집</button></div></div></div><div id="userList" class="user-table"></div></section></main>
+</div><div id="toast" class="toast"></div><script src="/static/app.js"></script><script src="/static/workflow-fix.js"></script><script src="/static/navigation-fix.js"></script><script src="/static/transaction-fix.js"></script><script src="/static/product-fix.js"></script><script src="/static/transaction-product-search.js"></script><script src="/static/order-table-fix.js"></script></body></html>

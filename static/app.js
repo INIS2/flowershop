@@ -1,256 +1,73 @@
-const statuses = ["주문접수", "재고확인", "구매필요", "제작중", "제작완료", "배송준비", "배송중", "배송완료"];
-const boardStatuses = ["주문접수", "제작중", "제작완료", "배송준비", "배송중", "배송완료"];
-
-let selectedOrderId = null;
-let ordersCache = [];
-
-const orderForm = document.querySelector("#orderForm");
-const kanban = document.querySelector("#kanban");
-const detail = document.querySelector("#detail");
-const detailEmpty = document.querySelector("#detailEmpty");
-const printCardBtn = document.querySelector("#printCardBtn");
-const searchInput = document.querySelector("#searchInput");
-const productionSearch = document.querySelector("#productionSearch");
-const productionBody = document.querySelector("#productionBody");
-const pageTitle = document.querySelector("#pageTitle");
-const viewButtons = document.querySelectorAll("[data-view-button]");
-const views = {
-  dashboard: document.querySelector("#dashboardView"),
-  production: document.querySelector("#productionView"),
+const stages=["주문접수","재고확인","제작중","제작완료","배송중","배송완료"];
+let orders=[], members=[], selectedView="orders";
+const $=s=>document.querySelector(s); const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path,options={}){const r=await fetch(path,{headers:{"Content-Type":"application/json"},...options});const d=await r.json();if(!r.ok)throw Error(d.error||"요청에 실패했습니다.");return d}
+function toast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
+function clock(){$("#clock").textContent=new Date().toLocaleString("ko-KR",{month:"long",day:"numeric",hour:"2-digit",minute:"2-digit"})}setInterval(clock,30000);clock();
+document.querySelectorAll(".nav-item").forEach(b=>b.onclick=()=>{selectedView=b.dataset.view;document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===selectedView));$("#pageTitle").textContent=b.textContent; if(selectedView==="production")loadProduction();if(selectedView==="transactions")loadTransactions();if(selectedView==="members")loadMembers();if(selectedView==="users")loadUsers()});
+async function loadOrders(){orders=await api(`/api/orders?q=${encodeURIComponent($("#searchInput").value)}`);$("#orderList").innerHTML=orders.length?orders.map(o=>`<article class="order-row" data-order="${esc(o.order_id)}"><div><strong>${esc(o.order_id)}</strong><small>${esc(o.customer_name)} · ${esc(o.product_name||"상품 미정")}</small><em>${esc(o.delivery_date||"")} ${esc(o.delivery_time||"")} · ${esc(o.recipient_name||"")}</em></div><span class="badge">${esc(o.status)}</span></article>`).join(""):"<div class=empty>등록된 주문이 없습니다.</div>"}
+$("#orderList").onclick=e=>{const row=e.target.closest("[data-order]");if(row)showOrder(row.dataset.order)};async function showOrder(id){const o=await api(`/api/orders/${id}`);alert(`${o.order_id}\n주문자: ${o.customer_name}\n상품: ${o.product_name}\n상태: ${o.status}`)}
+$("#orderForm").onsubmit=async e=>{e.preventDefault();try{const d=Object.fromEntries(new FormData(e.target));await api("/api/orders",{method:"POST",body:JSON.stringify(d)});e.target.reset();e.target.delivery_date.value=new Date().toISOString().slice(0,10);toast("주문이 등록되었습니다.");loadOrders()}catch(x){toast(x.message)}};$("#searchInput").oninput=loadOrders;$("#orderForm [name=delivery_date]").value=new Date().toISOString().slice(0,10);
+async function loadProduction(){orders=await api("/api/orders");$("#kanban").innerHTML=stages.map((s,i)=>{const list=orders.filter(o=>stage(o.status)===s);return `<section class=lane><div class=lane-head><strong>${s}</strong><span class=lane-count>${list.length}건</span></div>${list.map(o=>`<article class=kanban-card><strong>${esc(o.order_id)}</strong><small>${esc(o.customer_name)} · ${esc(o.product_name)}</small><small>배송 ${esc(o.delivery_date||"미정")}</small>${i<stages.length-1?`<button class=move data-order="${esc(o.order_id)}" data-next="${i+1}">다음 단계로 →</button>`:""}</article>`).join("")||'<div class=empty>주문 없음</div>'}</section>`}).join("")};function stage(s){if(s==="재고확인"||s==="구매필요")return"주문접수";if(s==="배송준비"||s==="배송중")return"배송중";return s}$("#kanban").onclick=async e=>{const b=e.target.closest(".move");if(!b)return;try{await api(`/api/orders/${b.dataset.order}/status`,{method:"POST",body:JSON.stringify({status:stages[+b.dataset.next]})});loadProduction();toast("제작 단계가 이동되었습니다.")}catch(x){toast(x.message)}};$("#refreshProduction").onclick=loadProduction;
+async function loadTransactions(){const rows=await api("/api/transactions");$("#transactionList").innerHTML=`<div class=list-header><span>거래번호</span><span>거래일</span><span>거래처</span><span>내용</span><span>금액</span></div>`+(rows.map(x=>`<div class=list-row><strong>${esc(x.transaction_no)}</strong><span>${esc(x.transaction_date)}</span><span>${esc(x.vendor_name)}</span><span>${esc(x.transaction_detail)}</span><strong>${Number(x.total_amount).toLocaleString()}원</strong></div>`).join("")||'<div class=empty>거래 내역이 없습니다.</div>')};$("#transactionForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/transactions",{method:"POST",body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();toast("거래가 저장되었습니다.");loadTransactions()}catch(x){toast(x.message)}};
+async function loadMembers(){members=await api("/api/members");$("#memberList").innerHTML=`<div class=list-header><span>회원번호</span><span>이름</span><span>구분</span><span>연락처</span><span>관리</span></div>`+(members.map(x=>`<div class=list-row"><strong>${esc(x.member_no)}</strong><span>${esc(x.member_name)}</span><span>${esc(x.member_group)}</span><span>${esc(x.mobile_phone)}</span><button class=danger data-delete-member="${x.member_id}">삭제</button></div>`).join("")||'<div class=empty>멤버가 없습니다.</div>')};$("#memberList").onclick=async e=>{const b=e.target.closest("[data-delete-member]");if(b&&confirm("멤버를 삭제할까요?")){await api(`/api/members/${b.dataset.deleteMember}`,{method:"DELETE"});loadMembers();toast("삭제되었습니다.")}};$("#newMember").onclick=async()=>{const name=prompt("멤버 이름");if(!name)return;const phone=prompt("휴대폰 번호");await api("/api/members",{method:"POST",body:JSON.stringify({member_name:name,mobile_phone:phone||"",member_group:"개인"})});loadMembers();toast("멤버가 등록되었습니다.")};$("#memberSearch").oninput=loadMembers;
+async function loadUsers(){const rows=await api("/api/users");$("#userList").innerHTML=`<div class=list-header><span>로그인 ID</span><span>이름</span><span>이메일</span><span>권한</span><span>상태</span></div>`+rows.map(x=>`<div class=list-row><strong>${esc(x.login_id)}</strong><span>${esc(x.user_name)}</span><span>${esc(x.email||"-")}</span><span>${esc(x.role_name||"관리자")}</span><span class=badge>${x.is_active==="Y"?"활성":"중지"}</span></div>`).join("")};$("#newUser").onclick=async()=>{const id=prompt("로그인 ID");if(!id)return;const name=prompt("사용자 이름",id);await api("/api/users",{method:"POST",body:JSON.stringify({login_id:id,user_name:name||id})});loadUsers();toast("사용자가 등록되었습니다.")};
+async function loadUsers(){const rows=await api("/api/users");$("#userList").innerHTML=`<div class="user-row user-head"><span>ID</span><span>이름</span><span>이메일</span><span>폰번호</span><span>역할</span><span>잠김여부</span><span>비밀번호 오류</span><span>비밀번호 변경일시</span><span>최근 로그인 일시</span><span>활성화 여부</span><span>생성일시</span><span>수정일시</span></div>`+rows.map(x=>`<div class="user-row"><strong>${esc(x.login_id)}</strong><span>${esc(x.user_name)}</span><span>${esc(x.email||"-")}</span><span>${esc(x.mobile_phone||"-")}</span><span>${esc(x.role_name||"-")}</span><span>${x.locked_until?`<b class="locked">잠김</b><small>${esc(x.locked_until)}</small>`:"정상"}</span><span>${Number(x.password_error_count||0)}회</span><span>${esc(x.password_changed_at||"-")}</span><span>${esc(x.last_login_at||"-")}</span><span class="badge">${x.is_active==="Y"?"활성":"중지"}</span><span>${esc(x.created_at||"-")}</span><span>${esc(x.updated_at||"-")}</span></div>`).join("")||'<div class=empty>시스템 유저가 없습니다.</div>'};
+document.querySelector(".avatar").onclick=async()=>{await api("/api/logout",{method:"POST"});location.href="/"};
+let selectedUserId=null;
+async function loadUsers(){const rows=await api("/api/users");window.userRows=rows;$("#userList").innerHTML=`<div class="user-row user-head"><span class="select-cell"></span><span>ID</span><span>이름</span><span>이메일</span><span>폰번호</span><span>역할</span><span>잠김여부</span><span>비밀번호 오류</span><span>비밀번호 변경일시</span><span>최근 로그인 일시</span><span>활성화 여부</span><span>생성일시</span><span>수정일시</span></div>`+rows.map(x=>`<div class="user-row ${selectedUserId===x.system_user_id?"selected":""}" data-user-id="${x.system_user_id}"><span class="select-cell"><input type="checkbox" ${selectedUserId===x.system_user_id?"checked":""} aria-label="${esc(x.login_id)} 선택"></span><strong>${esc(x.login_id)}</strong><span>${esc(x.user_name)}</span><span>${esc(x.email||"-")}</span><span>${esc(x.mobile_phone||"-")}</span><span>${esc(x.role_name||"-")}</span><span>${x.locked_until?`<b class="locked">잠김</b><small>${esc(x.locked_until)}</small>`:"정상"}</span><span>${Number(x.password_error_count||0)}회</span><span>${esc(x.password_changed_at||"-")}</span><span>${esc(x.last_login_at||"-")}</span><span class="badge">${x.is_active==="Y"?"활성":"중지"}</span><span>${esc(x.created_at||"-")}</span><span>${esc(x.updated_at||"-")}</span></div>`).join("")||'<div class=empty>시스템 유저가 없습니다.</div>';updateUserActions()}
+function updateUserActions(){document.querySelectorAll("#userActions button[data-action]:not([data-action=export])").forEach(b=>b.disabled=!selectedUserId)}
+$("#userList").onclick=e=>{const row=e.target.closest("[data-user-id]");if(!row)return;selectedUserId=Number(row.dataset.userId);loadUsers()};
+$("#userActions").onclick=async e=>{const b=e.target.closest("[data-action]");if(!b)return;if(b.dataset.action==="export"){const r=await fetch('/api/users/export');const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='system_users.csv';a.click();return}if(!selectedUserId)return;try{if(b.dataset.action==="password"){const password=prompt("새 비밀번호(8자 이상)");if(password)await api(`/api/users/${selectedUserId}/password`,{method:"POST",body:JSON.stringify({password})})}if(b.dataset.action==="reset"){await api(`/api/users/${selectedUserId}/reset-errors`,{method:"POST"})}if(b.dataset.action==="edit"){const u=window.userRows.find(x=>x.system_user_id===selectedUserId);const name=prompt("유저 이름",u.user_name);if(name)await api(`/api/users/${selectedUserId}/edit`,{method:"POST",body:JSON.stringify({user_name:name})})}await loadUsers();toast("유저 정보가 반영되었습니다.")}catch(x){toast(x.message)}};
+$("#userCsvInput").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const text=await file.text();const result=await api('/api/users/import',{method:'POST',body:JSON.stringify({csv:text})});toast(`${result.imported}명의 유저를 가져왔습니다.`);loadUsers()}catch(x){toast(x.message)}e.target.value=''};
+document.querySelector("#newUser").onclick=async()=>{const id=prompt("로그인 ID");if(!id)return;const name=prompt("사용자 이름",id);const password=prompt("초기 비밀번호(8자 이상)");if(!password)return;try{await api("/api/users",{method:"POST",body:JSON.stringify({login_id:id,user_name:name||id,password})});loadUsers();toast("시스템 유저가 등록되었습니다.")}catch(x){toast(x.message)}};
+let userSortKey="created_at",userSortDesc=true;
+const userColumns=[['login_id','ID'],['user_name','이름'],['email','이메일'],['mobile_phone','폰번호'],['role_name','역할'],['locked_until','잠김여부'],['password_error_count','비밀번호 오류'],['password_changed_at','비밀번호 변경일시'],['last_login_at','최근 로그인 일시'],['is_active','활성화 여부'],['created_at','생성일시'],['updated_at','수정일시']];
+function userValue(u,key){if(key==='locked_until')return u.locked_until?'잠김':'정상';return u[key]??''}
+async function loadUsers(){const rows=await api("/api/users");window.userRows=rows;rows.sort((a,b)=>{const av=String(userValue(a,userSortKey)),bv=String(userValue(b,userSortKey));const an=Number(av),bn=Number(bv);const result=!Number.isNaN(an)&&!Number.isNaN(bn)?an-bn:av.localeCompare(bv,'ko');return userSortDesc?-result:result});const arrow=k=>k===userSortKey?`<span class="sort-indicator">${userSortDesc?'▼':'▲'}</span>`:'';$("#userList").innerHTML=`<div class="user-row user-head"><span class="select-cell"></span>${userColumns.map(([k,label])=>`<span data-sort="${k}">${label}${arrow(k)}</span>`).join('')}</div>`+rows.map(x=>`<div class="user-row ${selectedUserId===x.system_user_id?"selected":""}" data-user-id="${x.system_user_id}"><span class="select-cell"><input type="checkbox" ${selectedUserId===x.system_user_id?"checked":""}></span><strong>${esc(x.login_id)}</strong><span>${esc(x.user_name)}</span><span>${esc(x.email||"-")}</span><span>${esc(x.mobile_phone||"-")}</span><span>${esc(x.role_name||"-")}</span><span>${x.locked_until?`<b class="locked">잠김</b><small>${esc(x.locked_until)}</small>`:"정상"}</span><span>${Number(x.password_error_count||0)}회</span><span>${esc(x.password_changed_at||"-")}</span><span>${esc(x.last_login_at||"-")}</span><span class="badge">${x.is_active==="Y"?"활성":"중지"}</span><span>${esc(x.created_at||"-")}</span><span>${esc(x.updated_at||"-")}</span></div>`).join("")||'<div class=empty>시스템 유저가 없습니다.</div>';updateUserActions()}
+$("#userList").onclick=e=>{const head=e.target.closest('[data-sort]');if(head){if(userSortKey===head.dataset.sort)userSortDesc=!userSortDesc;else{userSortKey=head.dataset.sort;userSortDesc=userSortKey==='created_at'}loadUsers();return}const row=e.target.closest('[data-user-id]');if(row){selectedUserId=Number(row.dataset.userId);loadUsers()}};
+$("#userList").onclick=e=>{const row=e.target.closest('[data-user-id]');if(!row)return;const id=Number(row.dataset.userId);const checkbox=e.target.closest('input[type="checkbox"]');selectedUserId=checkbox?(checkbox.checked?id:null):(selectedUserId===id?null:id);loadUsers()};
+let selectedMemberId=null;
+const memberColumns=[['member_no','회원번호'],['member_category_name','구분'],['member_group','멤버 그룹'],['member_name','이름'],['mobile_phone','휴대폰'],['telephone','전화번호'],['email','이메일'],['is_active','활성화 여부'],['created_at','생성일시'],['updated_at','수정일시']];
+async function loadMembers(){const all=await api('/api/members');const q=($("#memberSearch").value||'').trim().toLowerCase();const rows=all.filter(x=>!q||[x.member_no,x.member_name,x.mobile_phone,x.telephone,x.email].join(' ').toLowerCase().includes(q));$("#memberList").innerHTML=`<div class="member-row member-head"><span></span>${memberColumns.map(x=>`<span>${x[1]}</span>`).join('')}</div>`+rows.map(x=>`<div class="member-row ${selectedMemberId===x.member_id?'selected':''}" data-member-id="${x.member_id}"><span><input type="checkbox" ${selectedMemberId===x.member_id?'checked':''}></span><strong>${esc(x.member_no)}</strong><span>${esc(x.member_category_name||'-')}</span><span>${esc(x.member_group||'-')}</span><strong>${esc(x.member_name)}</strong><span>${esc(x.mobile_phone||'-')}</span><span>${esc(x.telephone||'-')}</span><span>${esc(x.email||'-')}</span><span class="badge">${x.is_active==='Y'?'활성':'중지'}</span><span>${esc(x.created_at||'-')}</span><span>${esc(x.updated_at||'-')}</span></div>`).join('')||'<div class=empty>등록된 멤버가 없습니다.</div>'}
+$("#memberList").onclick=e=>{const row=e.target.closest('[data-member-id]');if(!row)return;const id=Number(row.dataset.memberId);const checkbox=e.target.closest('input[type="checkbox"]');selectedMemberId=checkbox?(checkbox.checked?id:null):(selectedMemberId===id?null:id);loadMembers()};$("#memberSearch").oninput=loadMembers;
+$("#userSearch").oninput=()=>{const q=$("#userSearch").value.trim().toLowerCase();document.querySelectorAll("#userList [data-user-id]").forEach(row=>row.style.display=!q||row.textContent.toLowerCase().includes(q)?"grid":"none")};
+$("#memberList").onclick=async e=>{const row=e.target.closest('[data-member-id]');if(!row)return;const id=Number(row.dataset.memberId);const checkbox=e.target.closest('input[type="checkbox"]');selectedMemberId=checkbox?(checkbox.checked?id:null):(selectedMemberId===id?null:id);document.querySelector('[data-member-action="edit"]').disabled=!selectedMemberId;loadMembers()};
+$("#members").onclick=async e=>{const button=e.target.closest('[data-member-action]');if(!button)return;try{if(button.dataset.memberAction==='export'){const r=await fetch('/api/members/export');const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='members.csv';a.click();return}if(!selectedMemberId)return toast('먼저 멤버를 선택하세요.');if(button.dataset.memberAction==='edit'){const name=prompt('멤버 이름');if(name)await api(`/api/members/${selectedMemberId}/edit`,{method:'POST',body:JSON.stringify({member_name:name})})}loadMembers();toast('멤버 정보가 반영되었습니다.')}catch(x){toast(x.message)}};
+$("#memberCsvInput").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const result=await api('/api/members/import',{method:'POST',body:JSON.stringify({csv:await file.text()})});toast(`${result.imported}명의 멤버를 가져왔습니다.`);loadMembers()}catch(x){toast(x.message)}e.target.value=''};
+const formModal=$("#formModal"),modalForm=$("#modalForm"),modalFields=$("#modalFields");let modalSubmit=null;
+function openModal(title,fields,submit){$("#modalTitle").textContent=title;modalFields.innerHTML=fields.map(f=>`<label class="${f.wide?'wide':''}">${f.label}${f.type==='select'?`<select name="${f.name}">${f.options.map(o=>`<option value="${o.value}" ${String(o.value)===String(f.value||'')?'selected':''}>${o.label}</option>`).join('')}</select>`:`<input name="${f.name}" type="${f.type||'text'}" value="${esc(f.value||'')}" ${f.required?'required':''} placeholder="${f.placeholder||''}">`}</label>`).join('');modalSubmit=submit;formModal.hidden=false}
+function closeModal(){formModal.hidden=true;modalSubmit=null;document.querySelector('.modal-actions .primary').textContent='저장하기'}document.querySelectorAll('[data-close-modal]').forEach(b=>b.onclick=closeModal);modalForm.onsubmit=async e=>{e.preventDefault();try{await modalSubmit(Object.fromEntries(new FormData(modalForm)));closeModal();toast('저장되었습니다.')}catch(x){toast(x.message)}};
+$("#newUser").onclick=()=>openModal('시스템 유저 등록',[{name:'login_id',label:'로그인 ID',required:true},{name:'user_name',label:'이름',required:true},{name:'email',label:'이메일',type:'email'},{name:'mobile_phone',label:'폰번호'},{name:'role_code_id',label:'역할',type:'select',value:1,options:[{value:1,label:'관리자'},{value:2,label:'운영 매니저'},{value:3,label:'영업 담당'},{value:4,label:'플로리스트'},{value:5,label:'배송 담당'}]},{name:'password',label:'초기 비밀번호',type:'password',required:true}],async p=>{await api('/api/users',{method:'POST',body:JSON.stringify(p)});loadUsers()});
+document.querySelector('[data-action="password"]').onclick=()=>{if(!selectedUserId)return;openModal('비밀번호 편집',[{name:'password',label:'새 비밀번호',type:'password',required:true,placeholder:'8자 이상'}],async p=>{await api(`/api/users/${selectedUserId}/password`,{method:'POST',body:JSON.stringify(p)});loadUsers()})};
+document.querySelector('[data-action="edit"]').onclick=()=>{const u=window.userRows?.find(x=>x.system_user_id===selectedUserId);if(!u)return;openModal('시스템 유저 편집',[{name:'user_name',label:'이름',value:u.user_name,required:true},{name:'email',label:'이메일',type:'email',value:u.email},{name:'mobile_phone',label:'폰번호',value:u.mobile_phone},{name:'role_code_id',label:'역할',type:'select',value:u.role_code_id,options:[{value:1,label:'관리자'},{value:2,label:'운영 매니저'},{value:3,label:'영업 담당'},{value:4,label:'플로리스트'},{value:5,label:'배송 담당'}]},{name:'is_active',label:'활성화 여부',type:'select',value:u.is_active,options:[{value:'Y',label:'활성'},{value:'N',label:'중지'}]}],async p=>{await api(`/api/users/${selectedUserId}/edit`,{method:'POST',body:JSON.stringify(p)});loadUsers()})};
+$("#members").onclick=async e=>{const action=e.target.closest('[data-member-action]');if(action){if(action.dataset.memberAction==='export'){const r=await fetch('/api/members/export');const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='members.csv';a.click();return}if(action.dataset.memberAction==='edit'&&selectedMemberId){const all=await api('/api/members');const m=all.find(x=>x.member_id===selectedMemberId);openModal('멤버 편집',[{name:'member_name',label:'이름',value:m.member_name,required:true},{name:'member_group',label:'멤버 그룹',value:m.member_group},{name:'mobile_phone',label:'휴대폰',value:m.mobile_phone},{name:'telephone',label:'전화번호',value:m.telephone},{name:'email',label:'이메일',type:'email',value:m.email},{name:'is_active',label:'활성화 여부',type:'select',value:m.is_active,options:[{value:'Y',label:'활성'},{value:'N',label:'중지'}]}],async p=>{await api(`/api/members/${selectedMemberId}/edit`,{method:'POST',body:JSON.stringify(p)});loadMembers()});return}}
 };
-
-function tickClock() {
-  const now = new Date();
-  document.querySelector("#clock").textContent = now.toLocaleString("ko-KR", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-async function api(path, options = {}) {
-  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "요청 실패");
-  return data;
-}
-
-async function loadOrders() {
-  const params = new URLSearchParams();
-  if (searchInput.value.trim()) params.set("q", searchInput.value.trim());
-  ordersCache = await api(`/api/orders?${params.toString()}`);
-  renderMetrics();
-  renderKanban();
-  renderProductionTable();
-}
-
-function renderMetrics() {
-  const today = new Date();
-  const todayKey = dateKey(today);
-  const recentStart = new Date(today);
-  recentStart.setDate(today.getDate() - 2);
-
-  const todayCount = ordersCache.filter((order) => dateKey(new Date(order.created_at)) === todayKey).length;
-  const recentCount = ordersCache.filter((order) => {
-    const created = new Date(order.created_at);
-    return created >= startOfDay(recentStart) && created <= endOfDay(today);
-  }).length;
-  const purchaseCount = ordersCache.filter((order) => order.status === "구매필요").length;
-
-  document.querySelector("#todayCount").textContent = todayCount;
-  document.querySelector("#recentCount").textContent = recentCount;
-  document.querySelector("#purchaseCount").textContent = purchaseCount;
-}
-
-function renderKanban() {
-  kanban.innerHTML = boardStatuses.map((status) => {
-    const items = ordersCache.filter((order) => laneStatus(order.status) === status);
-    return `
-      <section class="lane">
-        <header><strong>${status}</strong><span>${items.length}건</span></header>
-        <div class="lane-body">
-          ${items.length ? items.map(renderOrderCard).join("") : `<div class="empty compact">대기 주문 없음</div>`}
-        </div>
-      </section>
-    `;
-  }).join("");
-}
-
-function renderOrderCard(order) {
-  const purchaseBadge = order.status === "구매필요" ? `<b>구매 필요</b>` : "";
-  return `
-    <button class="mini-card ${order.order_id === selectedOrderId ? "selected" : ""}" data-order-id="${order.order_id}">
-      <strong>${order.order_id}${purchaseBadge}</strong>
-      <span>${order.product_name}</span>
-      <em>${order.recipient_name} · ${order.delivery_time || "시간 미정"}</em>
-      <small>${order.delivery_address}</small>
-    </button>
-  `;
-}
-
-function renderProductionTable() {
-  const keyword = productionSearch.value.trim().toLowerCase();
-  const rows = [...ordersCache]
-    .filter((order) => {
-      if (!keyword) return true;
-      return [order.order_id, order.customer_name, order.recipient_name, order.product_name, order.delivery_address]
-        .join(" ")
-        .toLowerCase()
-        .includes(keyword);
-    })
-    .sort((a, b) => `${a.delivery_date} ${a.delivery_time || ""}`.localeCompare(`${b.delivery_date} ${b.delivery_time || ""}`));
-
-  productionBody.innerHTML = rows.map((order) => `
-    <tr class="order-main-row" data-expand-order="${order.order_id}">
-      <td><button class="expand-btn" type="button">▾</button></td>
-      <td>${order.delivery_date}<br><strong>${order.delivery_time || "미정"}</strong></td>
-      <td><strong>${order.order_id}</strong></td>
-      <td><span class="status-pill">${laneStatus(order.status)}${order.status === "구매필요" ? " · 구매" : ""}</span></td>
-      <td>${order.customer_name}<br><small>${order.customer_phone || ""}</small></td>
-      <td>${order.recipient_name}<br><small>${order.recipient_phone || ""}</small></td>
-      <td>${order.product_name}</td>
-      <td>${order.item_count || 1}개</td>
-      <td>${order.delivery_address}</td>
-      <td>${Number(order.items_amount || order.price || 0).toLocaleString("ko-KR")}원</td>
-    </tr>
-    <tr class="item-row hidden" id="items-${order.order_id}">
-      <td></td>
-      <td colspan="9"><div class="item-loading">상품 목록을 불러오고 있습니다.</div></td>
-    </tr>
-  `).join("");
-}
-
-function laneStatus(status) {
-  if (status === "구매필요" || status === "재고확인") return "주문접수";
-  return status;
-}
-
-function dateKey(date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function startOfDay(date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0);
-}
-
-function endOfDay(date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59);
-}
-
-async function selectOrder(orderId) {
-  selectedOrderId = orderId;
-  const order = await api(`/api/orders/${orderId}`);
-  detailEmpty.classList.add("hidden");
-  detail.classList.remove("hidden");
-  printCardBtn.disabled = false;
-  renderDetail(order);
-  renderKanban();
-}
-
-function renderDetail(order) {
-  detail.innerHTML = `
-    <div class="detail-title">
-      <div>
-        <p class="eyebrow">${order.order_id}</p>
-        <h3>${order.product_name}</h3>
-      </div>
-      <select id="detailStatus">
-        ${statuses.map((status) => `<option ${status === order.status ? "selected" : ""}>${status}</option>`).join("")}
-      </select>
-    </div>
-    <dl class="info-grid">
-      <div><dt>주문자</dt><dd>${order.customer_name} ${order.customer_phone || ""}</dd></div>
-      <div><dt>받는 분</dt><dd>${order.recipient_name} ${order.recipient_phone || ""}</dd></div>
-      <div><dt>배송일시</dt><dd>${order.delivery_date} ${order.delivery_time || ""}</dd></div>
-      <div><dt>금액</dt><dd>${Number(order.price || 0).toLocaleString("ko-KR")}원</dd></div>
-      <div class="wide"><dt>주소</dt><dd>${order.delivery_address}</dd></div>
-      <div class="wide"><dt>문구/메모</dt><dd>${order.message || order.memo || "-"}</dd></div>
-    </dl>
-    <div class="history">
-      <h4>상태 이력</h4>
-      ${order.history.map((item) => `<p>${item.changed_at} · ${item.previous_status || "-"} → ${item.new_status}</p>`).join("")}
-    </div>
-  `;
-  document.querySelector("#detailStatus").addEventListener("change", async (event) => {
-    await api(`/api/orders/${order.order_id}/status`, {
-      method: "POST",
-      body: JSON.stringify({ status: event.target.value, changed_by: "shop" }),
-    });
-    await loadOrders();
-    await selectOrder(order.order_id);
-  });
-}
-
-kanban.addEventListener("click", (event) => {
-  const card = event.target.closest("[data-order-id]");
-  if (card) selectOrder(card.dataset.orderId);
-});
-
-productionBody.addEventListener("click", async (event) => {
-  const row = event.target.closest("[data-expand-order]");
-  if (!row) return;
-  const orderId = row.dataset.expandOrder;
-  const itemRow = document.querySelector(`#items-${CSS.escape(orderId)}`);
-  const isOpen = !itemRow.classList.contains("hidden");
-  itemRow.classList.toggle("hidden", isOpen);
-  if (isOpen || itemRow.dataset.loaded === "true") return;
-
-  const order = await api(`/api/orders/${orderId}`);
-  itemRow.dataset.loaded = "true";
-  itemRow.querySelector("td[colspan]").innerHTML = `
-    <div class="item-panel">
-      <div class="item-owner">
-        <strong>${order.customer_name}</strong>
-        <span>${order.customer_phone || "연락처 없음"} · ${order.delivery_address}</span>
-      </div>
-      <table class="item-table">
-        <thead><tr><th>상품구분</th><th>상품명</th><th>단가</th><th>수량</th><th>금액</th><th>메모</th></tr></thead>
-        <tbody>
-          ${order.items.map((item) => `
-            <tr>
-              <td>${item.product_code || "-"}</td>
-              <td>${item.product_name}</td>
-              <td>${Number(item.unit_price || 0).toLocaleString("ko-KR")}원</td>
-              <td>${item.quantity}</td>
-              <td>${Number(item.sale_amount || 0).toLocaleString("ko-KR")}원</td>
-              <td>${item.line_request || "-"}</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
-});
-
-viewButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    const target = button.dataset.viewButton;
-    viewButtons.forEach((item) => item.classList.toggle("active", item === button));
-    Object.entries(views).forEach(([name, view]) => view.classList.toggle("active", name === target));
-    pageTitle.textContent = button.textContent;
-  });
-});
-
-orderForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const payload = Object.fromEntries(new FormData(orderForm).entries());
-  const order = await api("/api/orders", { method: "POST", body: JSON.stringify(payload) });
-  orderForm.reset();
-  orderForm.delivery_date.value = new Date().toISOString().slice(0, 10);
-  await loadOrders();
-  await selectOrder(order.order_id);
-});
-
-printCardBtn.addEventListener("click", () => {
-  if (selectedOrderId) window.open(`/card/${selectedOrderId}`, "_blank");
-});
-
-document.querySelector("#refreshBtn").addEventListener("click", loadOrders);
-searchInput.addEventListener("input", loadOrders);
-productionSearch.addEventListener("input", renderProductionTable);
-
-orderForm.delivery_date.value = new Date().toISOString().slice(0, 10);
-tickClock();
-setInterval(tickClock, 30000);
+$("#userActions").onclick=async e=>{const b=e.target.closest('[data-action]');if(!b)return;if(b.dataset.action==='export'){const r=await fetch('/api/users/export');const blob=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='system_users.csv';a.click()}if(b.dataset.action==='reset'&&selectedUserId){await api(`/api/users/${selectedUserId}/reset-errors`,{method:'POST'});loadUsers();toast('비밀번호 오류가 초기화되었습니다.')}};
+$("#newMember").onclick=()=>openModal('멤버 등록',[{name:'member_name',label:'이름',required:true},{name:'member_group',label:'멤버 그룹',value:'개인'},{name:'mobile_phone',label:'휴대폰'},{name:'telephone',label:'전화번호'},{name:'email',label:'이메일',type:'email'}],async p=>{await api('/api/members',{method:'POST',body:JSON.stringify(p)});loadMembers()});
+function setupOrderStatusView(){const shell=document.querySelector('.shell');const view=document.createElement('main');view.id='ordersStatus';view.className='view active';view.innerHTML=`<div class="page-intro"><div><span class="eyebrow">ORDER OVERVIEW</span><h2>주문 현황</h2><p>오늘의 주문과 진행 상태를 한눈에 확인하세요.</p></div><button id="goNewOrder" class="primary-action">+ 신규 주문</button></div><section class="panel status-panel"><div class="panel-head"><div class="status-summary" id="orderSummary"></div><input id="statusSearch" class="search" placeholder="주문번호·주문자·상품 검색"></div><div id="statusOrderList" class="status-order-list"></div></section>`;shell.insertBefore(view,shell.firstChild);document.querySelector('#orders').classList.remove('active');document.querySelector('#goNewOrder').onclick=()=>document.querySelector('[data-view="orders"]').click();document.querySelector('#statusSearch').oninput=loadStatusOrders}
+async function loadStatusOrders(){const rows=await api('/api/orders');const q=($('#statusSearch')?.value||'').toLowerCase();const filtered=rows.filter(x=>!q||[x.order_id,x.customer_name,x.product_name,x.recipient_name].join(' ').toLowerCase().includes(q));const counts={};rows.forEach(x=>counts[x.status]=(counts[x.status]||0)+1);$('#orderSummary').innerHTML=Object.entries(counts).map(([k,v])=>`<span>${esc(k)} <b>${v}</b></span>`).join('');$('#statusOrderList').innerHTML=filtered.map(o=>`<div class="status-order-row"><strong>${esc(o.order_id)}</strong><span>${esc(o.customer_name)}</span><span>${esc(o.product_name||'-')}</span><span>${esc(o.recipient_name||'-')}</span><span>${esc(o.delivery_date||'-')} ${esc(o.delivery_time||'')}</span><span class="badge">${esc(o.status)}</span></div>`).join('')||'<div class=empty>주문이 없습니다.</div>'}
+setupOrderStatusView();$("#pageTitle").textContent="주문 현황";
+loadStatusOrders();
+const workflowFixStyle=document.createElement('style');workflowFixStyle.textContent='.nav-subnav{max-height:200px}.workflow-from{display:grid;gap:5px;padding:12px 14px;margin-bottom:12px;background:#f7faff;border-left:3px solid #2f6fed;border-radius:8px}.workflow-from small,.workflow-to small{color:#73808c;font-size:10px;font-weight:800;letter-spacing:.08em}.workflow-from strong{font-size:16px}.workflow-from span,.workflow-to span{color:#526170;font-size:12px}.workflow-item{grid-template-columns:minmax(180px,1fr) minmax(150px,1fr) minmax(220px,2fr) auto}.workflow-to{display:grid;gap:4px}.workflow-to strong{font-size:13px}@media(max-width:700px){.nav-subnav{max-height:240px}.workflow-item{grid-template-columns:1fr}.workflow-item span{white-space:normal}}';document.head.appendChild(workflowFixStyle);
+loadStatusOrders=async()=>{const rows=await api('/api/orders');const q=($('#statusSearch')?.value||'').toLowerCase();const filtered=rows.filter(x=>!q||[x.order_id,x.customer_name,x.orderer_group,x.product_name,x.recipient_name,x.delivery_address].join(' ').toLowerCase().includes(q));const counts={};rows.forEach(x=>counts[x.status]=(counts[x.status]||0)+1);$('#orderSummary').innerHTML=Object.entries(counts).map(([k,v])=>`<span>${esc(k)} <b>${v}</b></span>`).join('');const full=await Promise.all(filtered.map(x=>api(`/api/orders/${encodeURIComponent(x.order_id)}`)));$('#statusOrderList').innerHTML=full.map(o=>`<article class="workflow-order-card"><div class="workflow-order-top"><span class="workflow-order-id">${esc(o.order_id)}</span><span class="badge">${esc(o.status)}</span></div><div class="workflow-from"><small>FROM</small><strong>${esc(o.orderer_name||o.customer_name||'-')}</strong><span>${esc(o.orderer_group||'주문자')} · ${esc(o.orderer_mobile_phone||'')}</span></div><div class="workflow-items">${o.items.map(item=>`<div class="workflow-item"><div class="workflow-to"><small>TO</small><strong>${esc(item.recipient_name||'-')}</strong><span>${esc(item.recipient_group||'')} · ${esc(item.recipient_mobile_phone||'')}</span></div><strong>🌸 ${esc(item.product_name||'-')}</strong><span>📍 ${esc(item.delivery_address||'-')} ${esc(item.delivery_detail_address||'')}</span><em>${Number(item.quantity||0)}개 · ${esc(item.requested_delivery_at||o.delivery_date||'-')}</em></div>`).join('')}</div></article>`).join('')||'<div class=empty>주문이 없습니다.</div>'};loadStatusOrders();
+const sidebarFixStyle=document.createElement('style');sidebarFixStyle.textContent='.nav-group.expanded .nav-subnav{max-height:none!important;overflow:visible!important}.nav-group:not(.expanded) .nav-subnav{max-height:0!important;overflow:hidden!important}';document.head.appendChild(sidebarFixStyle);
+loadProduction=async()=>{const rows=await api('/api/orders');const full=await Promise.all(rows.map(o=>api(`/api/orders/${encodeURIComponent(o.order_id)}`)));$('#kanban').innerHTML=stages.map((s,i)=>{const list=full.filter(o=>stage(o.status)===s);return `<section class="lane"><div class="lane-head"><strong>${s}</strong><span class="lane-count">${list.length}건</span></div>${list.map(o=>`<article class="kanban-card"><span class="workflow-order-id">${esc(o.order_id)}</span><div class="workflow-from"><small>FROM</small><strong>${esc(o.orderer_name||o.customer_name||'-')}</strong><span>${esc(o.orderer_group||'주문자')}</span></div><div class="workflow-items">${o.items.map(item=>`<div class="workflow-item"><div class="workflow-to"><small>TO</small><strong>${esc(item.recipient_name||'-')}</strong><span>${esc(item.recipient_group||'')}</span></div><strong>🌸 ${esc(item.product_name||'-')}</strong><span>📍 ${esc(item.delivery_address||'-')}</span></div>`).join('')}</div>${i<stages.length-1?`<button class=move data-order="${esc(o.order_id)}" data-next="${i+1}">다음 단계로 →</button>`:''}</article>`).join('')||'<div class=empty>주문 없음</div>'}</section>`}).join('')};
+function setupOrderForm(){const form=$("#orderForm");if(!form)return;form.innerHTML=`<div class="order-section"><div class="order-section-head"><div><span class="eyebrow">ORDER HEADER</span><h3>대표 주문자 정보</h3></div><span class="step-label">공통 정보</span></div><div class="form-grid"><label>주문자명<input name="customer_name" required placeholder="홍길동"></label><label>휴대폰<input name="customer_phone" placeholder="010-0000-0000"></label><label class="wide">이메일<input name="customer_email" type="email" placeholder="hello@example.com"></label></div></div><div class="order-section"><div class="order-section-head"><div><span class="eyebrow">ORDER DETAILS</span><h3>주문 디테일 <small id="detailCount"></small></h3></div><span class="step-label">상품별 배송 정보</span></div><div id="detailRows"></div><button id="addDetail" class="add-detail" type="button">＋ 디테일 추가</button></div><button class="primary" type="submit">주문 등록하기 <span>→</span></button>`;const add=()=>{const wrap=document.createElement('div');wrap.className='detail-card';wrap.innerHTML=`<div class="detail-card-head"><strong>디테일 <span class="detail-number"></span></strong><button type="button" class="remove-detail">삭제</button></div><div class="detail-grid"><label class="wide">상품명<input data-field="product_name" required placeholder="축하 꽃다발"></label><label>수량<input data-field="quantity" type="number" min="1" value="1"></label><label>단가<input data-field="price" type="number" min="0" value="0"></label><label>받는 분<input data-field="recipient_name" required placeholder="김수령"></label><label>연락처<input data-field="recipient_phone" placeholder="010-0000-0000"></label><label>배송일<input data-field="delivery_date" type="date" required></label><label>배송시간<input data-field="delivery_time" type="time"></label><label class="wide">배송주소<input data-field="delivery_address" required placeholder="서울시 강남구"></label><label class="wide">카드 문구<textarea data-field="message" rows="2" placeholder="전하고 싶은 문구"></textarea></label></div>`;wrap.querySelector('[data-field="delivery_date"]').value=new Date().toISOString().slice(0,10);wrap.querySelector('.remove-detail').onclick=()=>{if(document.querySelectorAll('.detail-card').length>1){wrap.remove();renumber()}};$("#detailRows").appendChild(wrap);renumber()};const renumber=()=>{const rows=document.querySelectorAll('.detail-card');rows.forEach((r,i)=>r.querySelector('.detail-number').textContent=i+1);$("#detailCount").textContent=`(${rows.length}건)`};$("#addDetail").onclick=add;for(let i=0;i<5;i++)add();form.onsubmit=async e=>{e.preventDefault();const header=new FormData(form);const details=[...document.querySelectorAll('.detail-card')].map(row=>{const d={};row.querySelectorAll('[data-field]').forEach(input=>d[input.dataset.field]=input.value);return d});try{await api('/api/orders',{method:'POST',body:JSON.stringify({customer_name:header.get('customer_name'),customer_phone:header.get('customer_phone'),customer_email:header.get('customer_email'),details})});form.reset();$("#detailRows").innerHTML='';for(let i=0;i<5;i++)add();toast('주문이 등록되었습니다.');document.querySelector('[data-view="ordersStatus"]').click()}catch(x){toast(x.message)}}}
+function setupOrderForm(){const form=$("#orderForm");if(!form)return;form.innerHTML=`<div class="order-section"><div class="order-section-head"><div><span class="eyebrow">ORDER HEADER</span><h3>대표 주문자 / 결제 정보</h3></div><span class="step-label">주문 공통 정보</span></div><div class="form-grid"><label>주문자명<input name="customer_name" required></label><label>주문자 그룹<input name="orderer_group" placeholder="개인·기업"></label><label>휴대폰<input name="customer_phone"></label><label>전화번호<input name="orderer_telephone"></label><label class="wide">이메일<input name="customer_email" type="email"></label><label>결제 상태<select name="account_status_code_id"><option value="20">미정산</option><option value="21">부분정산</option><option value="22">정산완료</option></select></label><label>결제 방법<select name="account_method_code_id"><option value="10">현금</option><option value="11">카드</option><option value="12">계좌이체</option></select></label><label>정산 예정일<input name="settlement_due_date" type="date"></label><label>거래 담당자<input name="trader_name"></label></div></div><div class="order-section"><div class="order-section-head"><div><span class="eyebrow">ORDER DETAILS</span><h3>상품별 주문 정보 <small id="detailCount"></small></h3></div><span class="step-label">기본 5건</span></div><div id="detailRows"></div><button id="addDetail" class="add-detail" type="button">＋ 디테일 추가</button></div><button class="primary" type="submit">주문 등록하기 <span>→</span></button>`;const add=()=>{const wrap=document.createElement('div');wrap.className='detail-card';wrap.innerHTML=`<div class="detail-card-head"><strong>상품 디테일 <span class="detail-number"></span></strong><button type="button" class="remove-detail">삭제</button></div><div class="detail-grid"><label class="wide">상품명<input data-field="product_name" required></label><label>수량<input data-field="quantity" type="number" min="1" value="1"></label><label>단가<input data-field="price" type="number" min="0" value="0"></label><label>할인액<input data-field="discount" type="number" min="0" value="0"></label><label>받는 분<input data-field="recipient_name" required></label><label>수령인 그룹<input data-field="recipient_group"></label><label>휴대폰<input data-field="recipient_phone"></label><label>전화번호<input data-field="recipient_telephone"></label><label>이메일<input data-field="recipient_email" type="email"></label><label>배송일<input data-field="delivery_date" type="date" required></label><label>배송시간<input data-field="delivery_time" type="time"></label><label>우편번호<input data-field="zipcode"></label><label class="wide">배송주소<input data-field="delivery_address" required></label><label class="wide">상세주소<input data-field="delivery_detail_address"></label><label>리본 문구<input data-field="ribbon_congratulation"></label><label>리본 발신자<input data-field="ribbon_sender"></label><label class="wide">카드 문구<textarea data-field="message" rows="2"></textarea></label><label class="wide">주문 요청사항<textarea data-field="memo" rows="2"></textarea></label></div>`;wrap.querySelector('[data-field="delivery_date"]').value=new Date().toISOString().slice(0,10);wrap.querySelector('.remove-detail').onclick=()=>{if(document.querySelectorAll('.detail-card').length>1){wrap.remove();renumber()}};$("#detailRows").appendChild(wrap);renumber()};const renumber=()=>{$("#detailRows").querySelectorAll('.detail-card').forEach((r,i)=>r.querySelector('.detail-number').textContent=i+1);$("#detailCount").textContent=`(${$("#detailRows").querySelectorAll('.detail-card').length}건)`};$("#addDetail").onclick=add;for(let i=0;i<5;i++)add();form.onsubmit=async e=>{e.preventDefault();const h=new FormData(form);const details=[...document.querySelectorAll('.detail-card')].map(row=>{const d={};row.querySelectorAll('[data-field]').forEach(input=>d[input.dataset.field]=input.value);return d});try{await api('/api/orders',{method:'POST',body:JSON.stringify({customer_name:h.get('customer_name'),orderer_group:h.get('orderer_group'),customer_phone:h.get('customer_phone'),orderer_telephone:h.get('orderer_telephone'),customer_email:h.get('customer_email'),account_status_code_id:h.get('account_status_code_id'),account_method_code_id:h.get('account_method_code_id'),settlement_due_date:h.get('settlement_due_date'),trader_name:h.get('trader_name'),details})});form.reset();$("#detailRows").innerHTML='';for(let i=0;i<5;i++)add();toast('주문이 등록되었습니다.');document.querySelector('[data-view="ordersStatus"]').click()}catch(x){toast(x.message)}}}
+async function loadStatusOrders(){const rows=await api('/api/orders');const q=($('#statusSearch')?.value||'').toLowerCase();const filtered=rows.filter(x=>!q||[x.order_id,x.customer_name,x.product_name,x.recipient_name].join(' ').toLowerCase().includes(q));const full=await Promise.all(filtered.map(x=>api(`/api/orders/${encodeURIComponent(x.order_id)}`)));const counts={};rows.forEach(x=>counts[x.status]=(counts[x.status]||0)+1);$('#orderSummary').innerHTML=Object.entries(counts).map(([k,v])=>`<span>${esc(k)} <b>${v}</b></span>`).join('');$('#statusOrderList').innerHTML=full.map(o=>`<div class="status-order-row"><strong>${esc(o.order_id)}</strong><span>${esc(o.customer_name)}</span><span>${esc(o.orderer_group||'-')}</span><span>${o.items.length}개 디테일</span><span>${esc(o.delivery_date||'-')} ${esc(o.delivery_time||'')}</span><span class="badge">${esc(o.status)}</span></div><div class="status-detail-row">${o.items.map(item=>`<div><b>${esc(item.product_name)}</b><span>${esc(item.recipient_name)} · ${esc(item.recipient_mobile_phone||'')}</span><span>${esc(item.delivery_address||'')} ${esc(item.delivery_detail_address||'')}</span><span>${Number(item.quantity||0)}개</span><strong>${Number(item.total_amount||0).toLocaleString()}원</strong></div>`).join('')}</div>`).join('')||'<div class=empty>주문이 없습니다.</div>'}
+setupOrderForm();[...document.querySelectorAll('#orderForm input')].forEach(input=>{const hints={customer_name:'홍길동',orderer_group:'개인·기업',customer_phone:'010-0000-0000',orderer_telephone:'02-0000-0000',customer_email:'hello@example.com',trader_name:'담당자 이름'};if(hints[input.name])input.placeholder=hints[input.name]});
+const headerGrid=document.querySelector('#orderForm .order-section:first-child .form-grid');const memberLabel=document.createElement('label');memberLabel.className='member-picker-field';memberLabel.innerHTML='멤버 ID<button type="button" id="findOrderMember">멤버 검색</button><input name="orderer_member_id" type="hidden">';headerGrid.prepend(memberLabel);
+const restoreModalSubmit=()=>{modalForm.onsubmit=async e=>{e.preventDefault();try{await modalSubmit(Object.fromEntries(new FormData(modalForm)));closeModal();toast('저장되었습니다.')}catch(x){toast(x.message)}}};
+document.querySelector('#findOrderMember').onclick=()=>{modalFields.innerHTML='<label class="wide">회원번호·이름·휴대폰<input id="memberLookup" autofocus placeholder="예: M000001, 홍길동, 010-0000-0001"></label><div id="memberResults" class="member-picker-results"></div>';modalForm.onsubmit=async e=>{e.preventDefault();const q=$('#memberLookup').value.trim();if(!q)return;const rows=await api(`/api/members?q=${encodeURIComponent(q)}`);$('#memberResults').innerHTML=rows.map(m=>`<button type="button" class="member-result" data-member-pick="${m.member_id}"><strong>${esc(m.member_no)} · ${esc(m.member_name)}</strong><span>${esc(m.member_group||'-')} · ${esc(m.mobile_phone||m.telephone||'-')} · ${esc(m.email||'-')}</span></button>`).join('')||'<div class="empty">검색 결과가 없습니다.</div>';document.querySelectorAll('[data-member-pick]').forEach(b=>b.onclick=()=>{const m=rows.find(x=>String(x.member_id)===b.dataset.memberPick);document.querySelector('[name="orderer_member_id"]').value=m.member_id;document.querySelector('[name="customer_name"]').value=m.member_name||'';document.querySelector('[name="orderer_group"]').value=m.member_group||'';document.querySelector('[name="customer_phone"]').value=m.mobile_phone||'';document.querySelector('[name="orderer_telephone"]').value=m.telephone||'';document.querySelector('[name="customer_email"]').value=m.email||'';closeModal();restoreModalSubmit()})};formModal.hidden=false};
+$("#ordersStatus").onclick=async e=>{const row=e.target.closest('.status-order-row');if(!row)return;const next=row.nextElementSibling;if(next?.classList.contains('status-detail-row')){next.remove();return}const order=await api(`/api/orders/${encodeURIComponent(row.firstElementChild.textContent.trim())}`);const detail=document.createElement('div');detail.className='status-detail-row';detail.innerHTML=order.items.map((item,i)=>`<div><b>디테일 ${i+1}</b><span>${esc(item.product_name)}</span><span>${esc(item.recipient_name)} · ${esc(item.recipient_mobile_phone||'')}</span><span>${esc(item.delivery_address||'')}</span><strong>${Number(item.total_amount||0).toLocaleString()}원</strong></div>`).join('');row.after(detail)};
+$("#orderToggle").onclick=()=>$("#orderToggle").parentElement.classList.toggle('expanded');
+function renderMemberPicker(rows,onSelect){$('#memberResults').innerHTML=rows.map(m=>`<button type="button" class="member-result" data-member-pick="${m.member_id}"><strong>${esc(m.member_no)} · ${esc(m.member_name)}</strong><span>${esc(m.member_group||'-')} · ${esc(m.mobile_phone||m.telephone||'-')} · ${esc(m.email||'-')}</span></button>`).join('')||'<div class=empty>검색 결과가 없습니다.</div>';document.querySelectorAll('[data-member-pick]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-member-pick]').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');onSelect(rows.find(x=>String(x.member_id)===b.dataset.memberPick))})}
+document.querySelector('#findOrderMember').onclick=async()=>{document.querySelector('#modalEyebrow').textContent='MEMBER SEARCH';document.querySelector('#modalTitle').textContent='멤버 검색';document.querySelector('.modal-actions .primary').textContent='확인';modalFields.innerHTML='<label class="wide">회원번호·이름·휴대폰<input id="memberLookup" autofocus placeholder="검색어를 입력하세요"></label><div id="memberResults" class="member-picker-results"></div>';formModal.hidden=false;const all=await api('/api/members');let selected=null;const search=()=>{const q=$('#memberLookup').value.trim().toLowerCase();renderMemberPicker(all.filter(m=>[m.member_no,m.member_name,m.member_group,m.mobile_phone,m.telephone,m.email].join(' ').toLowerCase().includes(q)),m=>{selected=m})};$('#memberLookup').oninput=search;search();modalForm.onsubmit=e=>{e.preventDefault();if(!selected)return toast('멤버를 먼저 선택하세요.');document.querySelector('[name="orderer_member_id"]').value=selected.member_id;document.querySelector('[name="customer_name"]').value=selected.member_name||'';document.querySelector('[name="orderer_group"]').value=selected.member_group||'';document.querySelector('[name="customer_phone"]').value=selected.mobile_phone||'';document.querySelector('[name="orderer_telephone"]').value=selected.telephone||'';document.querySelector('[name="customer_email"]').value=selected.email||'';closeModal();restoreModalSubmit()}};
 loadOrders();
+const orderHeaderGrid=document.querySelector('#orderForm .order-section:first-child .form-grid');if(orderHeaderGrid){orderHeaderGrid.querySelectorAll('[name="settlement_due_date"],[name="trader_name"]').forEach(x=>x.closest('label')?.remove());const dateGrid=document.createElement('div');dateGrid.className='order-date-grid';dateGrid.innerHTML='<label>주문일자<input name="order_date" type="date" required></label><label>배송희망일자<input name="requested_delivery_date" type="date" required></label>';orderHeaderGrid.parentNode.insertBefore(dateGrid,orderHeaderGrid);const today=new Date().toISOString().slice(0,10);dateGrid.querySelector('[name="order_date"]').value=today;dateGrid.querySelector('[name="requested_delivery_date"]').value=today;const orderForm=document.querySelector('#orderForm');orderForm.onsubmit=async e=>{e.preventDefault();const h=new FormData(orderForm);const details=[...document.querySelectorAll('.detail-card')].map(row=>{const d={};row.querySelectorAll('[data-field]').forEach(input=>d[input.dataset.field]=input.value);return d});try{await api('/api/orders',{method:'POST',body:JSON.stringify({order_date:h.get('order_date'),requested_delivery_date:h.get('requested_delivery_date'),customer_name:h.get('customer_name'),orderer_group:h.get('orderer_group'),customer_phone:h.get('customer_phone'),orderer_telephone:h.get('orderer_telephone'),customer_email:h.get('customer_email'),account_status_code_id:h.get('account_status_code_id'),account_method_code_id:h.get('account_method_code_id'),details})});orderForm.reset();dateGrid.querySelector('[name="order_date"]').value=today;dateGrid.querySelector('[name="requested_delivery_date"]').value=today;document.querySelector('#detailRows').innerHTML='';for(let i=0;i<5;i++)document.querySelector('#addDetail').onclick();toast('주문이 등록되었습니다.');document.querySelector('[data-view="ordersStatus"]').click()}catch(x){toast(x.message)}}}
+const workflowStyle=document.createElement('style');workflowStyle.textContent='.nav-subnav .nav-item{font-size:13px}.workflow-order-card{border-bottom:1px solid #e5e9ee;padding:18px 6px}.workflow-order-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.workflow-order-id{color:#73808c;font-size:11px;font-weight:400}.workflow-route{display:grid;grid-template-columns:minmax(140px,1fr) 30px minmax(180px,1.2fr);gap:12px;align-items:center;margin-bottom:14px}.workflow-party{display:grid;gap:4px}.workflow-party small,.workflow-item-label{color:#73808c;font-size:10px;font-weight:800;letter-spacing:.08em}.workflow-party strong{font-size:16px}.workflow-party span{color:#526170;font-size:12px}.workflow-arrow{text-align:center;color:#2f6fed;font-size:20px}.workflow-items{display:grid;gap:7px}.workflow-item{display:grid;grid-template-columns:minmax(150px,1fr) minmax(180px,1.5fr) auto;gap:12px;align-items:center;background:#f7faff;border-radius:9px;padding:11px 13px}.workflow-item strong{font-size:13px}.workflow-item span{color:#526170;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.workflow-item em{font-style:normal;color:#73808c;font-size:11px}.kanban-card .workflow-order-id{display:block;margin-bottom:10px}.kanban-card .workflow-party strong{font-size:13px}.kanban-card .workflow-party span{font-size:11px}.kanban-card .workflow-item{display:block;margin-top:10px;padding:9px}.kanban-card .workflow-item span{display:block;margin-top:5px;white-space:normal}.kanban-card .move{margin-top:12px}@media(max-width:700px){.workflow-route{grid-template-columns:1fr}.workflow-arrow{transform:rotate(90deg)}.workflow-item{grid-template-columns:1fr}.workflow-item span{white-space:normal}}';document.head.appendChild(workflowStyle);
+const orderNavSubnav=document.querySelector('.nav-subnav');const productionNav=document.querySelector('[data-view="production"]');if(orderNavSubnav&&productionNav)orderNavSubnav.appendChild(productionNav);
+loadStatusOrders=async()=>{const rows=await api('/api/orders');const q=($('#statusSearch')?.value||'').toLowerCase();const filtered=rows.filter(x=>!q||[x.order_id,x.customer_name,x.orderer_group,x.product_name,x.recipient_name,x.delivery_address].join(' ').toLowerCase().includes(q));const counts={};rows.forEach(x=>counts[x.status]=(counts[x.status]||0)+1);$('#orderSummary').innerHTML=Object.entries(counts).map(([k,v])=>`<span>${esc(k)} <b>${v}</b></span>`).join('');const full=await Promise.all(filtered.map(x=>api(`/api/orders/${encodeURIComponent(x.order_id)}`)));$('#statusOrderList').innerHTML=full.map(o=>{const first=o.items[0]||{};return `<article class="workflow-order-card"><div class="workflow-order-top"><span class="workflow-order-id">${esc(o.order_id)}</span><span class="badge">${esc(o.status)}</span></div><div class="workflow-route"><div class="workflow-party"><small>FROM</small><strong>${esc(o.orderer_name||o.customer_name||'-')}</strong><span>${esc(o.orderer_group||'주문자')}</span></div><div class="workflow-arrow">→</div><div class="workflow-party"><small>TO</small><strong>${esc(first.recipient_name||'-')}</strong><span>${esc(first.recipient_group||'')} ${esc(first.recipient_mobile_phone||'')}</span></div></div><div class="workflow-items">${o.items.map(item=>`<div class="workflow-item"><strong>🌸 ${esc(item.product_name||'-')}</strong><span>📍 ${esc(item.delivery_address||'-')} ${esc(item.delivery_detail_address||'')}</span><em>${Number(item.quantity||0)}개 · ${esc(item.requested_delivery_at||o.delivery_date||'-')}</em></div>`).join('')}</div></article>`}).join('')||'<div class=empty>주문이 없습니다.</div>'};
+loadProduction=async()=>{const rows=await api('/api/orders');$('#kanban').innerHTML=stages.map((s,i)=>{const list=rows.filter(o=>stage(o.status)===s);return `<section class="lane"><div class="lane-head"><strong>${s}</strong><span class="lane-count">${list.length}건</span></div>${list.map(o=>`<article class="kanban-card"><span class="workflow-order-id">${esc(o.order_id)}</span><div class="workflow-route"><div class="workflow-party"><small>FROM</small><strong>${esc(o.orderer_name||o.customer_name||'-')}</strong><span>${esc(o.orderer_group||'주문자')}</span></div><div class="workflow-arrow">→</div><div class="workflow-party"><small>TO</small><strong>${esc(o.recipient_name||'-')}</strong><span>${esc(o.recipient_group||'')}</span></div></div><div class="workflow-item"><strong>🌸 ${esc(o.product_name||'-')}</strong><span>📍 ${esc(o.delivery_address||'-')}</span></div>${i<stages.length-1?`<button class=move data-order="${esc(o.order_id)}" data-next="${i+1}">다음 단계로 →</button>`:''}</article>`).join('')||'<div class=empty>주문 없음</div>'}</section>`}).join('')};
+loadStatusOrders();

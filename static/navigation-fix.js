@@ -1,0 +1,27 @@
+(function(){
+  const nav=document.querySelector('.sidebar nav');
+  const orderInput=document.querySelector('[data-view="orders"]');
+  if(orderInput)orderInput.textContent='주문 입력';
+  const transaction=document.querySelector('[data-view="transactions"]');
+  if(!nav||!transaction)return;
+  const group=document.createElement('div');
+  group.className='nav-group expanded';
+  group.innerHTML='<button class="nav-parent" type="button">거래 <span>⌃</span></button><div class="nav-subnav"><button class="nav-item" data-view="transactionsStatus">거래 현황</button></div>';
+  transaction.textContent='거래 입력';
+  group.querySelector('.nav-subnav').appendChild(transaction);
+  const membersButton=nav.querySelector('[data-view="members"]');
+  nav.insertBefore(group,membersButton||null);
+  group.querySelector('.nav-parent').onclick=()=>group.classList.toggle('expanded');
+  const view=document.createElement('main');
+  view.id='transactionsStatus'; view.className='view';
+  view.innerHTML='<div class="page-intro"><div><span class="eyebrow">TRANSACTION OVERVIEW</span><h2>거래 현황</h2><p>꽃·화분·부자재 구매 거래를 확인합니다.</p></div><button id="goTransactionInput" class="primary-action">+ 거래 입력</button></div><section class="panel status-panel"><div class="panel-head"><input id="transactionStatusSearch" class="search" placeholder="거래번호·거래처·내용 검색"></div><div id="transactionStatusList" class="table-list"></div></section>';
+  document.querySelector('.shell').insertBefore(view,document.querySelector('.shell').firstChild);
+  const activate=button=>{const id=button.dataset.view;document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x===button));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===id));$('#pageTitle').textContent=button.textContent;if(id==='transactions')loadTransactions();if(id==='transactionsStatus')loadTransactionStatus();if(id==='production')loadProduction();if(id==='members')loadMembers();if(id==='users')loadUsers()};
+  const statusButton=group.querySelector('[data-view="transactionsStatus"]');
+  statusButton.onclick=()=>activate(statusButton);
+  transaction.onclick=()=>activate(transaction);
+  $('#goTransactionInput').onclick=()=>activate(transaction);
+  const loadTransactionStatus=async()=>{const rows=await api('/api/transactions');const q=($('#transactionStatusSearch').value||'').toLowerCase();const filtered=rows.filter(x=>!q||[x.transaction_no,x.vendor_name,x.transaction_detail,x.transaction_date].join(' ').toLowerCase().includes(q));$('#transactionStatusList').innerHTML='<div class="list-header"><span>거래번호</span><span>거래일</span><span>거래처</span><span>거래 내용</span><span>금액</span></div>'+(filtered.map(x=>`<div class="list-row"><span class="workflow-order-id">${esc(x.transaction_no)}</span><span>${esc(x.transaction_date)}</span><strong>${esc(x.vendor_name)}</strong><span>${esc(x.transaction_detail)}</span><strong>${Number(x.total_amount||0).toLocaleString()}원</strong></div>`).join('')||'<div class=empty>거래 내역이 없습니다.</div>')};
+  $('#transactionStatusSearch').oninput=loadTransactionStatus;
+  document.querySelector('#transactions .content-grid > section:nth-child(2)')?.remove();
+})();
