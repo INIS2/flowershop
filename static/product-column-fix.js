@@ -1,0 +1,6 @@
+(function(){
+  const list=document.querySelector('#productList');if(!list)return;const style=document.createElement('style');style.textContent='.product-row{grid-template-columns:36px 70px 55px 60px 145px 115px 170px 100px 100px 110px 90px 95px 95px 110px 300px 210px 100px 90px 90px 155px 155px}';document.head.appendChild(style);
+  const desired=['선택','ID','세트여부','활성화','상품코드','분류','상품명','원가','판매가','재고관리','재고단위','현재고','안전재고','조사주기','구성상품','이미지 경로','비고','등록자','수정자','등록일시','수정일시'];
+  const fix=()=>{const head=list.querySelector('.product-head');if(!head)return;const labels=[...head.children].map(x=>x.textContent.trim());const indexes=desired.map(x=>labels.indexOf(x)).filter(x=>x>=0);const reorder=row=>{const cells=[...row.children];indexes.forEach(i=>row.appendChild(cells[i]))};reorder(head);list.querySelectorAll('.product-row:not(.product-head)').forEach(row=>{reorder(row);const activeIndex=desired.indexOf('활성화');if(row.children[activeIndex])row.children[activeIndex].textContent=row.children[activeIndex].textContent.trim()==='활성'?'Y':row.children[activeIndex].textContent.trim()==='중지'?'N':row.children[activeIndex].textContent.trim()});head.children[desired.indexOf('활성화')].textContent='활성여부'};
+  const observer=new MutationObserver(()=>{observer.disconnect();fix();observer.observe(list,{childList:true})});observer.observe(list,{childList:true});fix();
+})();

@@ -582,7 +582,7 @@ class App(BaseHTTPRequestHandler):
         self.send_json_with_cookie(200, {'ok': True}, 'bloom_session=; Path=/; HttpOnly; Max-Age=0')
 
     def collection(self, table: str, query: dict | None = None) -> None:
-        queries = {'member': "select m.*, c.code_name member_category_name from member m left join common_code c on c.common_code_id=m.member_category_code_id order by m.member_name", 'system_user': "select u.*, c.code_name role_name from system_user u left join common_code c on c.common_code_id=u.role_code_id order by u.user_name", 'transaction_header': 'select * from transaction_header order by transaction_date desc, transaction_header_id desc', 'product': "select p.*, c.code_name category_name, case when exists(select 1 from product_composition pc where pc.parent_product_id=p.product_id) then 'Y' else 'N' end as composed_yn, coalesce((select group_concat(ch.product_name || ' × ' || pc.standard_quantity, ' + ') from product_composition pc join product ch on ch.product_id=pc.child_product_id where pc.parent_product_id=p.product_id), '') as composition_text from product p left join common_code c on c.common_code_id=p.category_code_id order by p.product_name", 'inventory': "select p.product_id,p.product_code,p.product_name,p.stock_quantity,p.safety_stock_quantity,p.inventory_unit_code_id,p.is_active from product p order by p.product_name"}
+        queries = {'member': "select m.*, c.code_name member_category_name from member m left join common_code c on c.common_code_id=m.member_category_code_id order by m.member_name", 'system_user': "select u.*, c.code_name role_name from system_user u left join common_code c on c.common_code_id=u.role_code_id order by u.user_name", 'transaction_header': 'select * from transaction_header order by transaction_date desc, transaction_header_id desc', 'product': "select p.*, c.code_name category_name, case when exists(select 1 from product_composition pc where pc.parent_product_id=p.product_id) then 'Y' else 'N' end as composed_yn, coalesce((select group_concat(ch.product_name || ' × ' || pc.standard_quantity, ' + ') from product_composition pc join product ch on ch.product_id=pc.child_product_id where pc.parent_product_id=p.product_id), '') as composition_text from product p left join common_code c on c.common_code_id=p.category_code_id order by p.product_name", 'inventory': "select p.product_id,p.product_code,p.product_name,p.stock_quantity,p.safety_stock_quantity,p.inventory_unit_code_id,p.is_active from product p order by p.product_name", 'inventory_history': "select i.*, p.product_code, p.product_name, c.code_name inventory_type_name, ti.item_name, th.transaction_no from inventory_transaction i join product p on p.product_id=i.product_id left join common_code c on c.common_code_id=i.inventory_type_code_id left join transaction_item ti on ti.transaction_item_id=i.transaction_item_id left join transaction_header th on th.transaction_header_id=ti.transaction_header_id order by i.occurred_at desc, i.inventory_transaction_id desc"}
         sql = queries[table]; params=[]; keyword=(query or {}).get('q', [''])[0].strip()
         if keyword and table == 'system_user': sql = "select u.*, c.code_name role_name from system_user u left join common_code c on c.common_code_id=u.role_code_id where u.login_id like ? or u.user_name like ? or coalesce(u.email,'') like ? or coalesce(u.mobile_phone,'') like ? order by u.user_name"; params=[f'%{keyword}%']*4
         if keyword and table == 'member': sql = "select m.*, c.code_name member_category_name from member m left join common_code c on c.common_code_id=m.member_category_code_id where m.member_no like ? or m.member_name like ? or coalesce(m.mobile_phone,'') like ? or coalesce(m.email,'') like ? order by m.member_name"; params=[f'%{keyword}%']*4
@@ -699,6 +699,33 @@ class App(BaseHTTPRequestHandler):
             row = conn.execute('select * from transaction_header where transaction_header_id=?', (tid,)).fetchone()
         self.send_json(201, row_to_dict(row))
 
+    def product_detail(self, product_id: int) -> None:
+        with db() as conn:
+            product = conn.execute("select p.*, c.code_name category_name from product p left join common_code c on c.common_code_id=p.category_code_id where p.product_id=?", (product_id,)).fetchone()
+            if not product: return self.send_json(404, {'error': '상품을 찾을 수 없습니다.'})
+            result = row_to_dict(product)
+            result['compositions'] = [row_to_dict(x) for x in conn.execute("select pc.*, p.product_code child_product_code, p.product_name child_product_name from product_composition pc join product p on p.product_id=pc.child_product_id where pc.parent_product_id=? order by pc.product_composition_id", (product_id,)).fetchall()]
+        self.send_json(200, result)
+
+    def save_product(self, product_id: int | None = None) -> None:
+        p = self.read_json(); code = str(p.get('product_code','')).strip(); name = str(p.get('product_name','')).strip(); compositions = p.get('compositions') or []
+        if not code or not name: return self.send_json(400, {'error': '상품코드와 상품명을 입력하세요.'})
+        compositions = [x for x in compositions if str(x.get('child_product_id','')).strip()]
+        with db() as conn:
+            if product_id is None:
+                product_id = conn.execute('select coalesce(max(product_id),0)+1 from product').fetchone()[0]
+                if conn.execute('select 1 from product where product_code=?', (code,)).fetchone(): return self.send_json(400, {'error': '이미 사용 중인 상품코드입니다.'})
+                conn.execute("insert into product(product_id,product_code,category_code_id,product_name,cost_price,fixed_price,inventory_management_type_code_id,inventory_unit_code_id,stock_quantity,safety_stock_quantity,stock_count_cycle_code_id,is_set,image_path,remarks,is_active) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (product_id,code,int(p.get('category_code_id') or 20),name,float(p.get('cost_price') or 0),float(p.get('fixed_price') or 0),int(p.get('inventory_management_type_code_id') or 30),int(p.get('inventory_unit_code_id') or 40),float(p.get('stock_quantity') or 0),float(p.get('safety_stock_quantity') or 0),p.get('stock_count_cycle_code_id') or None,'Y' if compositions else (p.get('is_set') or 'N'),p.get('image_path') or None,p.get('remarks') or None,p.get('is_active') or 'Y'))
+            else:
+                if conn.execute('select 1 from product where product_code=? and product_id<>?', (code,product_id)).fetchone(): return self.send_json(400, {'error': '이미 사용 중인 상품코드입니다.'})
+                conn.execute("update product set product_code=?,category_code_id=?,product_name=?,cost_price=?,fixed_price=?,inventory_management_type_code_id=?,inventory_unit_code_id=?,stock_quantity=?,safety_stock_quantity=?,stock_count_cycle_code_id=?,is_set=?,image_path=?,remarks=?,is_active=?,updated_at=? where product_id=?", (code,int(p.get('category_code_id') or 20),name,float(p.get('cost_price') or 0),float(p.get('fixed_price') or 0),int(p.get('inventory_management_type_code_id') or 30),int(p.get('inventory_unit_code_id') or 40),float(p.get('stock_quantity') or 0),float(p.get('safety_stock_quantity') or 0),p.get('stock_count_cycle_code_id') or None,'Y' if compositions else (p.get('is_set') or 'N'),p.get('image_path') or None,p.get('remarks') or None,p.get('is_active') or 'Y',now_text(),product_id))
+                conn.execute('delete from product_composition where parent_product_id=?', (product_id,))
+            for c in compositions:
+                child_id=int(c['child_product_id'])
+                if child_id==product_id: continue
+                conn.execute("insert into product_composition(product_composition_id,parent_product_id,child_product_id,standard_quantity,loss_rate,auto_deduct_yn,is_optional,remarks) values ((select coalesce(max(product_composition_id),0)+1 from product_composition),?,?,?,?,?,?,?)", (product_id,child_id,float(c.get('standard_quantity') or 1),float(c.get('loss_rate') or 0),c.get('auto_deduct_yn') or 'Y',c.get('is_optional') or 'N',c.get('remarks') or None))
+        self.send_json(201 if product_id is not None else 200, {'ok': True, 'product_id': product_id})
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path); path = unquote(parsed.path)
         if path == '/': return self.serve_file(STATIC_DIR / ('index.html' if self.current_user() else 'login.html'))
@@ -713,7 +740,10 @@ class App(BaseHTTPRequestHandler):
         if path == '/api/users': return self.collection('system_user', parse_qs(parsed.query))
         if path == '/api/transactions': return self.collection('transaction_header')
         if path == '/api/products': return self.collection('product', parse_qs(parsed.query))
+        if path == '/api/inventory/history': return self.collection('inventory_history', parse_qs(parsed.query))
         if path == '/api/inventory': return self.collection('inventory', parse_qs(parsed.query))
+        if path.startswith('/api/products/'):
+            return self.product_detail(int(path.rsplit('/',1)[-1]))
         if path.startswith('/api/orders/'): return self.send_json(200, get_order(path.split('/')[-1])) if get_order(path.split('/')[-1]) else self.send_json(404, {'error': '주문을 찾을 수 없습니다.'})
         if path.startswith('/card/'):
             order = get_order(path.split('/')[-1]); return self.send_json(404, {'error': '주문을 찾을 수 없습니다.'}) if not order else self.send_bytes(200, card_html(order).encode(), 'text/html; charset=utf-8')
@@ -734,6 +764,8 @@ class App(BaseHTTPRequestHandler):
         if path.startswith('/api/users/') and path.endswith('/reset-errors'): return self.reset_user_errors(int(path.split('/')[3]))
         if path.startswith('/api/users/') and path.endswith('/edit'): return self.edit_user(int(path.split('/')[3]))
         if path == '/api/transactions': return self.create_transaction()
+        if path == '/api/products': return self.save_product()
+        if path.startswith('/api/products/') and path.endswith('/edit'): return self.save_product(int(path.split('/')[3]))
         if path.endswith('/status') and path.startswith('/api/orders/'): return self.update_status(path.split('/')[-2])
         self.send_json(404, {'error': 'not found'})
 
